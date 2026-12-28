@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4A1942">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Guest check-in</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234A1942'/><path d='M22 0h16v100H22z' fill='%23F2B01E'/><path d='M50 0h10v100H50z' fill='%23B5176B'/><path d='M72 0h8v100h-8z' fill='%23E9DCEB'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../app.css">
+<style>
+.top{background:var(--velvet);color:#fff;padding:14px 0}.top h1{font-size:24px}.top p{margin:2px 0 0}
+main{padding:18px 0 70px}
+#state{position:sticky;top:0;z-index:4;background:#FDF0CF;color:#573500;font-weight:600;padding:10px 0}
+.count{font:700 58px/1 Gabarito,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+.fill{height:20px;margin:12px 0 4px;background:var(--mist);overflow:hidden}.fill .cloth{--h:20px;transition:clip-path .5s}
+.scan{min-height:72px;font-size:21px}
+.rows button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:62px;padding:10px 0;border:0;background:none;text-align:left}
+.rows strong,.rows span{display:block;overflow-wrap:anywhere}.rows span{font-size:15px;color:var(--soft)}
+.rows button>:last-child{flex:none;text-align:right;font-weight:650;max-width:40%}
+.in{color:var(--good)!important}
+.cam{position:relative;margin:0 -18px;background:#000;aspect-ratio:1;max-height:62vh;overflow:hidden}.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam::after{content:"";position:absolute;inset:16%;border:4px solid #fff;border-radius:20px;opacity:.85}
+.who{font-size:clamp(34px,10vw,52px);overflow-wrap:anywhere}
+.table{font:700 clamp(40px,13vw,68px)/1.05 Gabarito,system-ui,sans-serif;color:var(--velvet);margin:10px 0;overflow-wrap:anywhere}
+.step{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;text-align:center;margin-top:16px}.step button{min-height:64px;margin:0;font-size:30px;padding:0}.step b{font:700 40px/1.1 Gabarito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.step small{display:block;font:400 15px/1.3 system-ui,sans-serif;color:var(--soft)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><h1 id="title" tabindex="-1">Guest check-in</h1><p id="who"></p></div></header>
+<div id="state" role="status" hidden><div class="wrap"></div></div>
+<main id="view" class="wrap"><p class="small">Opening the guest list…</p></main>
+<div id="note" role="status" hidden></div>
+<script src="../../app.js"></script>
+<script src="../../qr.js"></script>
+<script>
+// base is the list as the Sheet last sent it. taps are what this phone still has to send. Everything on screen is the two added together.
+let code = '', id = '', base = null, taps = [], words = '', card = null, stream = null, sending = false, trouble = '', wake = null, justDone = null;
+const [ID, NAME, SEATS, TABLE, RSVP, CODE, SIDE] = [0, 1, 2, 3, 4, 5, 6], key = () => 'velvet_door_' + code.slice(0, 20) + '_' + id;
+const load = (k, none) => { try { return JSON.parse(localStorage.getItem(key() + k)) ?? none; } catch (e) { return none; } }, save = (k, v) => { try { localStorage.setItem(key() + k, JSON.stringify(v)); return true; } catch (e) { trouble = 'This phone could not save the list. Keep this page open.'; return false; } };
+const people = n => n + (n === 1 ? ' person' : ' people'), started = () => today() >= base.day;
+function live() {
+  const list = base.list.slice(), inside = { ...base.inside };
+  for (const q of taps) { if (q.guest === undefined) { list.push(['new-' + q.key, q.name, q.seats, '', 'Yes', '', '']); inside['new-' + q.key] = [q.seats, q.at]; } else { const [n, at] = inside[q.guest] || [0, 0], left = Math.max(0, n + q.n); if (left) inside[q.guest] = [left, n ? at : q.at]; else delete inside[q.guest]; } }
+  return { list, inside, total: Object.values(inside).reduce((t, x) => t + x[0], 0) };
+}
+function tap(q) { words = ''; taps.push({ ...q, at: Date.now(), key: newKey() }); save('_q', taps); sync(); }
+const take = r => { if (!r.list) r.list = base?.list; if (!r.list) return; base = r; save('', base); };
+async function sync() {
+  if (sending || !base && !code) return; sending = true;
+  try {
+    do {
+      const batch = taps.slice(0, 100), have = base?.list ? base.mark : '', r = batch.length ? await ask('doorSync', [code, id, batch, have]) : await ask('door', [code, id, have]);
+      taps = taps.filter(q => !batch.includes(q)); save('_q', taps); take(r); trouble = '';
+      if (r.problems) note(r.problems.join(' '));
+    } while (taps.length);
+  } catch (e) { trouble = e.lost || /busy/i.test(e.message) ? 'offline' : e.message; if (!base) throw e; } finally { sending = false; if (base) refresh(); }
+}
+/** Redraws without losing the camera, an open guest or what is being typed. */
+function refresh() { stateLine(); if (stream || card) return; const box = $('found'); if (box) { counts(); found(); } else home(); }
+function stateLine() { const n = taps.length, wait = n ? plural(n, 'check-in') + ' saved on this phone. Keep this page open and we will send ' + (n === 1 ? 'it.' : 'them.') : 'You can keep checking guests in.'; $('state').hidden = !trouble; $('state').firstElementChild.textContent = trouble === 'offline' ? 'No network. ' + wait : trouble + (n ? ' ' + plural(n, 'check-in') + ' not sent yet.' : ''); }
+
+function counts() {
+  const L = live(), due = L.list.filter(g => g[RSVP] !== 'No').reduce((t, g) => t + g[SEATS], 0), c = $('fill');
+  $('in').textContent = L.total; $('of').textContent = 'of ' + due + ' expected are in'; c.style.clipPath = 'inset(0 ' + (100 - Math.min(100, due ? L.total / due * 100 : 0)) + '% 0 0)';
+}
+const row = (g, inside) => { const x = inside[g[ID]]; return el('li', {}, el('button', { type: 'button', onclick: () => guest(g[ID]) }, el('div', {}, el('strong', { textContent: g[NAME] }), el('span', { textContent: [g[TABLE] || 'No table', plural(g[SEATS], 'seat'), g[SIDE]].filter(Boolean).join(', ') })), x ? el('span', { className: 'in', textContent: x[0] < g[SEATS] ? x[0] + ' of ' + g[SEATS] + ' in' : 'In ' + clock(x[1]) }) : g[RSVP] === 'No' ? el('span', { textContent: 'Not coming' }) : el('span'))); };
+function found() {
+  const L = live(), ask = words.toLowerCase().split(/\s+/).filter(Boolean), hit = ask.length ? L.list.filter(g => { const t = (g[NAME] + ' ' + g[TABLE]).toLowerCase(); return ask.every(w => t.includes(w)); }).sort((a, b) => a[NAME].localeCompare(b[NAME])) : L.list.filter(g => L.inside[g[ID]]).sort((a, b) => L.inside[b[ID]][1] - L.inside[a[ID]][1]).slice(0, 8);
+  $('found').replaceChildren(...[h('h2', ask.length ? hit.length + ' found' : hit.length ? 'Latest arrivals' : 'Nobody is in yet'), el('ul', { className: 'rows' }, hit.slice(0, 40).map(g => row(g, L.inside))), hit.length > 40 && p('Type more of the name to see fewer.', 'small'), ask.length > 0 && !hit.length && p('Check the spelling, or try the other name.')].filter(Boolean));
+}
+function home() {
+  stopCamera(); card = null; $('title').textContent = base.name; $('who').textContent = 'Guest check-in, ' + base.me; document.title = 'Check-in: ' + base.name;
+  const find = el('input', { type: 'search', value: words, autocomplete: 'off', enterKeyHint: 'search', oninput: () => { words = find.value; found(); } }), strip = clothBox(base.list.map(g => g[TABLE]).filter((t, i, a) => t && a.indexOf(t) === i)); strip.id = 'fill';
+  $('view').replaceChildren(...[el('div', {}, el('p', { className: 'count', id: 'in' }), el('p', { id: 'of', className: 'lead' }), el('div', { className: 'fill' }, strip)),
+    !started() && tell('good', 'The list is saved on this phone', 'Check-in starts on ' + longDay(base.day) + '. This page will open then, even without network.'),
+    el('button', { type: 'button', className: 'main scan', textContent: 'Scan a pass', onclick: scan }), field('Or find a name or table', find), el('section', { id: 'found' }), started() && button('Someone not on the list', extra, 'other'), el('a', { className: 'plain', href: '../#/team/' + code, textContent: 'Back to my steps' })].filter(Boolean));
+  counts(); found();
+}
+/** One guest. fromScan goes straight back to the camera, because there is a queue. */
+function guest(which, fromScan) {
+  stopCamera(); const L = live(), g = L.list.find(x => x[ID] === which); if (!g) return home(); card = which;
+  const [inside, at] = L.inside[which] || [0, 0], left = Math.max(0, g[SEATS] - inside), fresh = which.startsWith('new-'), back = () => { card = null; if (fromScan) { justDone = { code: 'VV:' + g[CODE], name: g[NAME], at: Date.now() }; scan(); } else home(); };
+  let n = left || 1; const count = el('b', { textContent: n }), go = button('', () => { tap({ guest: which, n }); note(g[NAME] + ': ' + people(n) + ' in. ' + (g[TABLE] || 'No table')); back(); }, left ? 'main scan' : 'other risk'), show = () => { count.textContent = n; go.textContent = left ? 'Let ' + people(n) + ' in' : 'Let ' + people(n) + ' in anyway'; }, move = by => () => { n = Math.min(Math.max(1, n + by), left || 5); show(); }; show();
+  $('view').replaceChildren(...[el('h2', { className: 'who', textContent: g[NAME], tabIndex: -1, id: 'name' }), el('p', { className: 'table', textContent: g[TABLE] || 'No table yet' }), p([plural(g[SEATS], 'seat'), g[SIDE]].filter(Boolean).join(', '), 'lead'),
+    inside > 0 && tell(left ? 'warn' : 'bad', left ? inside + ' of ' + g[SEATS] + ' already in' : 'This pass is already used', people(inside) + ' came in at ' + clock(at) + '.' + (left ? '' : ' Check with the planner before you let anyone else in.')),
+    g[RSVP] === 'No' && !inside && tell('warn', 'They said they were not coming', 'You can still let them in.'), g[RSVP] === 'Waiting' && !inside && p('They had not replied.', 'small'),
+    !started() ? tell('', '', 'Check-in starts on ' + longDay(base.day) + '.') : !fresh && [(left ? left > 1 : true) && el('div', { className: 'step' }, el('button', { type: 'button', className: 'other', textContent: '−', onclick: move(-1), ariaLabel: 'One less' }), el('div', {}, count, el('small', { textContent: 'coming in now' })), el('button', { type: 'button', className: 'other', textContent: '+', onclick: move(1), ariaLabel: 'One more' })), go], fresh && p('Added at the door. We are still sending this one.', 'small'),
+    button(fromScan ? 'Scan the next pass' : 'Back to the list', back, 'other'), inside > 0 && !fresh && started() && button('Undo, they are not in', () => { tap({ guest: which, n: -inside }); note(g[NAME] + ' is marked as not in.'); back(); }, 'plain')].flat().filter(Boolean));
+  scrollTo(0, 0); $('name').focus();
+}
+function extra() {
+  card = 'extra'; const name = el('input', { maxLength: 60, required: true, autocomplete: 'off' }), n = choose(Array.from({ length: 10 }, (_, i) => [String(i + 1), people(i + 1)]), '1'), err = errorLine();
+  $('view').replaceChildren(el('h2', { textContent: 'Someone not on the list', tabIndex: -1, id: 'name' }), p('Ask the planner or the family first. They are added to the list and counted as in.'), el('form', { onsubmit: e => { e.preventDefault(); const who = name.value.replace(/\s+/g, ' ').trim(); if (!/[A-Za-zÀ-ỹ]{2}/.test(who)) { err.textContent = 'Enter their name.'; return; } tap({ name: who, seats: Number(n.value) }); note(who + ' is in.'); home(); } }, field('Name', name), field('How many people?', n), err, el('button', { className: 'main', textContent: 'Add and let in' })), button('Cancel', home, 'other'));
+  name.focus();
+}
+
+// ---- the camera
+function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; wake?.release?.().catch(() => {}); wake = null; }
+async function scan() {
+  card = null; words = ''; const video = el('video', { muted: true, playsInline: true, attrs: { playsinline: '', 'aria-label': 'Camera' } }), hint = el('p', { className: 'lead', textContent: 'Starting the camera…', attrs: { role: 'status' } }), lamp = el('div');
+  $('view').replaceChildren(el('div', { className: 'cam' }, video), hint, lamp, button('Find the name instead', home, 'other')); scrollTo(0, 0);
+  let mine;
+  try { mine = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } } }); } catch (e) { hint.textContent = e.name === 'NotAllowedError' ? 'The camera is blocked. Allow the camera for this page in your browser settings, or find the name instead.' : 'The camera did not start. Find the name instead.'; return; }
+  if (!video.isConnected) { mine.getTracks().forEach(t => t.stop()); return; }
+  stream = mine; video.srcObject = mine; await video.play().catch(() => {}); hint.textContent = 'Hold the pass inside the square.';
+  const track = mine.getVideoTracks()[0]; if (track.getCapabilities?.().torch) { let on = false; const b = button('Turn on the light', () => { on = !on; track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); b.textContent = on ? 'Turn off the light' : 'Turn on the light'; }, 'other'); lamp.append(b); }
+  navigator.wakeLock?.request('screen').then(w => { if (stream === mine) wake = w; else w.release(); }).catch(() => {});
+  let fast = null; try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) fast = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { /* our own reader is used */ }
+  if (justDone) justDone.at = Date.now(); // The camera can take a moment to start
+  const c = el('canvas', { width: 480, height: 480 }), x = c.getContext('2d', { willReadFrequently: true }); let turn = 0, last = '';
+  while (stream === mine) {
+    let text = null;
+    if (video.videoWidth) { const s = Math.min(video.videoWidth, video.videoHeight); x.drawImage(video, (video.videoWidth - s) / 2, (video.videoHeight - s) / 2, s, s, 0, 0, 480, 480); if (fast) try { text = (await fast.detect(c))[0]?.rawValue || null; } catch (e) { fast = null; } if (!text) text = QR.read(x.getImageData(0, 0, 480, 480), turn++ % 2 === 1); }
+    if (stream !== mine) return;
+    // The guest who was just served may still be holding up their phone. Their pass counts again once it has been out of view.
+    if (justDone && Date.now() - justDone.at > 2500) justDone = null;
+    if (text && text === justDone?.code) { justDone.at = Date.now(); hint.textContent = justDone.name + ' is done. Show the next pass.'; } else if (text) {
+      const g = /^VV:[0-9a-f]{12}$/.test(text) && live().list.find(y => y[CODE] === text.slice(3)); if (g) { navigator.vibrate?.(80); return guest(g[ID], true); }
+      if (text !== last) { last = text; navigator.vibrate?.([60, 60, 60]); hint.textContent = /^VV:/.test(text) ? 'This pass is not on the list for this event. Find the name instead.' : 'That is not one of our passes.'; }
+    }
+    await new Promise(r => setTimeout(r, 110));
+  }
+}
+async function open() {
+  stopCamera(); card = null; [, code, id] = /^#\/([0-9a-f]{20})\/([\w-]+)$/.exec(location.hash) || ['', '', ''];
+  if (!code) { $('view').replaceChildren(tell('bad', '', 'This link is not right. Open your team page and tap Guest check-in.')); return; }
+  base = load('', null); taps = load('_q', []); if (base) home();
+  try { await sync(); } catch (e) { $('view').replaceChildren(tell('bad', '', e.message), button('Try again', open)); }
+}
+addEventListener('hashchange', open);
+addEventListener('online', () => base && sync().catch(() => {}));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (stream) home(); } else if (base) sync().catch(() => {}); });
+setInterval(() => { if (!document.hidden && base && (taps.length || trouble)) sync().catch(() => {}); }, 12000);
+setInterval(() => { if (!document.hidden && base && !trouble) sync().catch(() => {}); }, 45000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+open();
+</script>
+</body>
+</html>
