@@ -25,6 +25,13 @@
 .ready{list-style:none;margin:10px 0;padding:0}.ready li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
 .ready .Confirmed{color:var(--good);font-weight:650}.ready .Arranging{color:var(--soft)}
 main{padding-bottom:50px}
+.stars{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;border:0;margin:14px 0 0;padding:0}
+.stars legend{font-weight:600;padding:0;margin-bottom:8px}
+.stars label{margin:0;min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px solid var(--line);border-radius:12px;font-size:14px;font-weight:400;text-align:center;line-height:1.2;cursor:pointer}
+.stars b{font:700 26px/1 Gabarito,system-ui,sans-serif}
+.stars input{position:absolute;opacity:0;width:1px;height:1px}
+.stars label:has(:checked){background:var(--velvet);border-color:var(--velvet);color:#fff}
+.stars label:has(:focus-visible){outline:3px solid var(--magenta);outline-offset:2px}
 
 </style>
 </head>
@@ -62,6 +69,17 @@ const extras = () => V.extras.length > 0 && section('Please answer these', p('We
 function askBox() { const t = el('textarea', { maxLength: 500, required: true }), err = errorLine(), key = newKey(), b = el('button', { className: 'other', textContent: 'Send request' }); return section('Want to add or change something?', el('form', { onsubmit: e => { e.preventDefault(); act(b, err, 'Sending…', 'askChange', [t.value, key], 'Sent. We will reply with a price if there is one.'); } }, field('Tell us what you would like', t), err, b), V.requests.length > 0 && el('ul', { className: 'ready' }, V.requests.map(q => el('li', {}, el('span', { textContent: q.text }), el('span', { className: q.done ? 'Confirmed' : 'Arranging', textContent: q.done ? 'Answered' : 'Sent' }))))); }
 const ready = () => V.ready?.length > 0 && section('How it is coming together', el('ul', { className: 'ready' }, V.ready.map(x => el('li', {}, el('span', { textContent: x.name }), el('span', { className: x.state, textContent: x.state })))));
 
+/** Everyone gets the same questions, happy or not. */
+function reviewBox() {
+  const friend = () => link('Tell a friend about us', 'https://wa.me/?text=' + encodeURIComponent(V.business + ' planned ' + V.event + ' for us. You can ask them for a quote here: ' + new URL('../', location.href.split('#')[0]).href), 'other');
+  if (V.review) return section('Thank you, ' + V.name, V.review.stars > 3 ? [p('We are so glad. ' + (V.review.shared ? 'We may show your words on our page with your first name.' : 'Your words stay between us.')), friend()] : p('Thank you for being honest with us. We will call you to hear more.'), talk('Message us', 'Hello, about ' + V.event + ': '));
+  if (!V.canReview) return section('Thank you, ' + V.name, p('It was an honour to help your family.'), talk('Message us', 'Hello, about ' + V.event + ': '));
+  const words = ['Poor', 'Not good', 'Fair', 'Good', 'Excellent'], key = newKey(), said = el('textarea', { maxLength: 600 }), share = tick('You may show my words on your page with my first name'), err = errorLine(), b = el('button', { className: 'main', textContent: 'Send' });
+  const stars = el('fieldset', { className: 'stars' }, el('legend', { textContent: 'How did we do?' }), words.map((w, i) => el('label', {}, el('input', { type: 'radio', name: 'stars', value: i + 1 }), el('b', { textContent: i + 1 }), w)));
+  stars.onchange = () => { err.textContent = ''; };
+  return section('Thank you, ' + V.name, p('It was a pleasure planning ' + V.event + '. Your answer goes straight to us.'), el('form', { onsubmit: e => { e.preventDefault(); const n = Number(stars.querySelector(':checked')?.value); if (!n) { err.textContent = 'Choose a number from 1 to 5.'; return; } act(b, err, 'Sending…', 'review', [n, said.value, share.box.checked, key], 'Sent. Thank you.'); } }, stars, field('What went well, and what could be better?', said, 'You can leave this empty'), share.row, err, b));
+}
+
 function draw(top) {
   const days = V.day - V.today;
   $('biz').textContent = V.business; $('title').textContent = V.event; document.title = V.event;
@@ -74,14 +92,14 @@ function draw(top) {
     quote: quotePage,
     accepted: () => [payBox(), section('Your quote', bill()), talk('Message us', 'Hello, about ' + V.event + ': ')],
     booked: () => [extras(), tell('good', 'Your date is booked', ''), payBox(), ready(), section('What we are arranging', bill()), askBox(), talk('Message us', 'Hello, about ' + V.event + ': ')],
-    done: () => [section('Thank you, ' + V.name, p('It was a pleasure planning ' + V.event + '.'), talk('Tell us how we did', 'Hello, about ' + V.event + ': ')), payBox(), section('What we arranged', bill())],
+    done: () => [reviewBox(), payBox(), section('What we arranged', bill())],
   };
   $('view').replaceChildren(...views[V.stage]().flat(9).filter(Boolean));
   if (top) { scrollTo(0, 0); $('title').focus({ preventScroll: true }); }
 }
 async function open() { code = location.hash.replace(/^#\/?/, ''); try { V = await ask('event', [code]); draw(); } catch (e) { $('view').replaceChildren(tell('bad', '', e.message), button('Try again', open)); } }
 addEventListener('hashchange', open);
-document.addEventListener('visibilitychange', async () => { if (document.hidden || !V || document.activeElement?.matches('input,textarea') || [...document.querySelectorAll('textarea,input[type=file]')].some(x => x.value)) return; try { V = await ask('event', [code]); draw(); } catch (e) { /* the old view stays */ } });
+document.addEventListener('visibilitychange', async () => { if (document.hidden || !V || document.activeElement?.matches('input,textarea') || [...document.querySelectorAll('textarea,input[type=file]')].some(x => x.value) || document.querySelector('.stars :checked')) return; try { V = await ask('event', [code]); draw(); } catch (e) { /* the old view stays */ } });
 open();
 </script>
 </body>
