@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4A1942">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Manager</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234A1942'/><path d='M22 0h16v100H22z' fill='%23F2B01E'/><path d='M50 0h10v100H50z' fill='%23B5176B'/><path d='M72 0h8v100h-8z' fill='%23E9DCEB'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../app.css">
+<style>
+body{padding-bottom:90px}
+.top{background:var(--velvet);color:#fff}.top .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px;gap:14px}
+.top b{font:700 20px/1.2 Gabarito,system-ui,sans-serif}.top button{min-height:44px;border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.cloth{--h:8px}
+#view{padding-top:20px}h1{font-size:32px}section{margin-top:30px}h2{font-size:22px}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#nav div{display:flex;max-width:720px;margin:auto}
+#nav button{flex:1;min-height:60px;border:0;border-top:4px solid transparent;background:none;color:var(--soft);font-size:15px;padding:0 2px;white-space:nowrap}
+#nav button[aria-current]{color:var(--velvet);font-weight:700;border-top-color:var(--magenta)}
+#nav i{font-style:normal;background:var(--magenta);color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;margin-left:4px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:16px -18px 0;padding:0 18px 6px;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:6px 14px;border:1.5px solid var(--line);border-radius:22px;background:#fff}
+.tabs button[aria-pressed=true]{background:var(--velvet);border-color:var(--velvet);color:#fff}
+.item{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:62px;padding:11px 0;border:0;background:none;text-align:left}
+.item>:first-child{min-width:0}.item strong,.item span{display:block;overflow-wrap:anywhere}.item span{font-size:15px;color:var(--soft)}
+.item>:last-child:not(:first-child){text-align:right;flex:none;max-width:45%}
+.item b{font-variant-numeric:tabular-nums}
+.card{padding:14px 0}.card .main,.card .other{min-height:48px;margin-top:0;font-size:16px;padding:8px 12px}.card .pair{margin-top:10px}.card p{margin:2px 0}
+.chip{display:inline-block!important;font-size:14px!important;font-weight:650;padding:2px 10px;border-radius:9px;background:var(--mist);color:var(--ink)!important}
+.chip.good{background:#E0F2EA;color:#064734!important}.chip.warn{background:#FDF0CF;color:#573500!important}.chip.bad{background:#FBE4E6;color:#7C0F1E!important}
+.big{font:700 38px/1.15 Gabarito,system-ui,sans-serif;margin:4px 0;font-variant-numeric:tabular-nums}.minus{color:var(--bad)}
+.line{padding:14px 0;border-bottom:1px solid var(--line)}.line .three{display:grid;grid-template-columns:80px 1fr auto;gap:12px;align-items:end}.line label{margin-top:4px;font-size:15px}
+.total{position:sticky;bottom:calc(61px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid var(--velvet);padding:10px 0;z-index:3}
+.total div{display:flex;justify-content:space-between;gap:12px}.total b{font-size:20px;font-variant-numeric:tabular-nums}
+.done strong{text-decoration:line-through;font-weight:400;color:var(--soft)}
+dialog{border:0;padding:0;width:min(100%,560px);max-width:none;max-height:92dvh;margin:auto auto 0;border-radius:18px 18px 0 0;color:var(--ink)}
+dialog::backdrop{background:rgb(46 13 42/.6)}
+.dlg{padding:18px 18px 34px}.dlg header{display:flex;justify-content:space-between;align-items:start;gap:14px}.dlg header button{flex:none;margin-top:-8px}
+@media (min-width:700px){dialog{margin:auto;border-radius:18px}}
+.none{color:var(--soft);padding:8px 0}.keep{white-space:pre-line}
+#note{bottom:100px}
+.back{margin-bottom:4px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><b id="name">Manager</b><button type="button" id="more" hidden>More</button></div></header>
+<div id="cloth" class="cloth" aria-hidden="true"></div>
+<main id="view" class="wrap"></main>
+<nav id="nav" aria-label="Sections" hidden><div></div></nav>
+<dialog id="dlg" aria-labelledby="dlgt"><div class="dlg"></div></dialog>
+<div id="note" role="status" hidden></div>
+<script src="../app.js"></script>
+<script>
+let pin = '', D = null, E = null, tab = 'today', part = 'about', filter = 'Coming', search = '', cash = null, span = 90, Q = null;
+const HOURS_IN = 12; // Signs out by itself after this many hours
+const saved = { get() { try { const x = JSON.parse(localStorage.getItem('velvet_pin')); return x && Date.now() - x.at < HOURS_IN * 36e5 ? x.pin : ''; } catch (e) { return ''; } }, set(v) { try { v ? localStorage.setItem('velvet_pin', JSON.stringify({ pin: v, at: Date.now() })) : localStorage.removeItem('velvet_pin'); } catch (e) { /* private browsing */ } } };
+const of = (list, id) => D[list].find(x => x.id === id);
+const ev = id => of('events', id) || { id, name: 'Unknown event', client: '' }, client = id => of('clients', id) || { id, name: 'Client', phone: '' }, mate = id => of('team', id) || { id, name: 'Nobody' };
+const first = name => name.split(' ')[0], own = () => D.me.owner, plainNumber = n => Number(n).toLocaleString('en-NG'), clean = x => x.value.replace(/[,\s₦]/g, '');
+const section = (title, ...kids) => el('section', {}, title && h('h2', title), ...kids);
+const rows = (list, none) => list.length ? el('ul', { className: 'rows' }, list.map(x => el('li', {}, x))) : p(none, 'none');
+const chip = (text, kind = '') => el('span', { className: 'chip ' + kind, textContent: text });
+const number = (value = '') => el('input', { inputMode: 'numeric', required: true, value }), text = (value = '', max = 120, need = false) => el('input', { value, maxLength: max, required: need }), dateBox = (day, x = {}) => el('input', { type: 'date', required: true, value: day ? isoDay(day) : '', ...x });
+const item = (title, sub, right, go) => el(go ? 'button' : 'div', { className: 'item', ...(go ? { type: 'button', onclick: go } : {}) }, el('div', {}, el('strong', { textContent: title }), sub && el('span', { textContent: sub })), right && el('div', {}, right));
+
+// ---- talking to the Sheet
+/** Sends a change. When the Sheet asks "are you sure", a second button sends it again with sure. */
+async function run(btn, err, action, args, after) {
+  const r = await working(btn, err, 'Saving…', () => ask(action, [args], pin));
+  if (r?.sure) { err.append(button('Yes, go ahead', () => run(btn, err, action, { ...args, sure: true }, after), 'other risk')); return; }
+  if (r?.refresh) { reload(); return; }
+  if (!r?.data) return;
+  D = r.data; cash = null; if (r.detail && E) E = r.detail;
+  draw();
+  (after || (d => { close(); note(d.text); }))(r.done, r);
+}
+async function reload() { try { D = await ask('load', [{}], pin); cash = null; if (E) E = await ask('event', [{ event: E.id }], pin); draw(); return true; } catch (e) { note(e.message); } }
+async function openEvent(id, to = 'about') { note('Opening…'); try { E = await ask('event', [{ event: id }], pin); $('note').hidden = true; part = to; Q = null; close(); draw(true); history.pushState({ in: 1 }, ''); } catch (e) { note(e.message); } }
+const leave = () => { E = null; Q = null; draw(true); };
+addEventListener('popstate', () => { if ($('dlg').open) close(); if (E) leave(); });
+
+// ---- pop-up sheet
+function sheet(title, ...kids) { const d = $('dlg'); d.firstElementChild.replaceChildren(el('header', {}, el('h2', { textContent: title, id: 'dlgt', tabIndex: -1 }), button('Close', close, 'plain')), ...kids.flat(9).filter(Boolean)); if (!d.open) d.showModal(); d.scrollTop = 0; $('dlgt').focus(); }
+const close = () => { if ($('dlg').open) $('dlg').close(); };
+$('dlg').onclick = e => { if (e.target === $('dlg')) close(); };
+function form(title, fields, save, action, args, after) {
+  const key = newKey(), err = errorLine(), b = el('button', { className: 'main', textContent: save });
+  sheet(title, el('form', { onsubmit: e => { e.preventDefault(); run(b, err, action, { key, ...args() }, after); } }, fields.flat().filter(Boolean), err, b));
+}
+/** One tap. The error shows under the button. */
+function quick(words, action, args, after, cls = 'other') { const key = newKey(), err = errorLine(), b = button(words, () => run(b, err, action, { key, ...args }, after || (d => note(d.text))), cls); return el('div', {}, b, err); }
+/** Two taps, for things that are hard to undo. */
+function sure(words, action, args, after, cls = 'other risk') { const key = newKey(), err = errorLine(); let ready = false; const b = button(words, () => { if (!ready) { ready = true; b.textContent = 'Tap again to ' + words[0].toLowerCase() + words.slice(1); setTimeout(() => { ready = false; if (!b.disabled) b.textContent = words; }, 4000); return; } run(b, err, action, { key, ...args }, after || (d => { close(); note(d.text); })); }, cls); return el('div', {}, b, err); }
+/** Opens WhatsApp with the words ready. The person still presses send. */
+function message(words, name, phone, fill, cls = 'other') { const t = D.messages[name]; return t && phone ? link(words, wa(phone, t.replace(/\{(\w+)\}/g, (all, k) => k === 'business' ? D.business : fill[k] ?? all)), cls) : null; }
+const toClient = (words, name, e, fill = {}, cls) => { const c = client(e.client); return message(words, name, c.phone, { name: first(c.name), event: e.name, date: longDay(e.day), link: D.eventPage + e.code, ...fill }, cls); };
+
+// ---- today
+const count = () => Object.values(D.todo).reduce((a, x) => a + x.length, 0);
+const card = (title, sub, ...kids) => el('div', { className: 'card' }, el('strong', { textContent: title }), sub && p(sub, 'small'), kids.some(Boolean) && el('div', { className: 'pair' }, kids.filter(Boolean)));
+const look = (id, to) => button('Open', () => openEvent(id, to), 'other');
+function todayPage() {
+  const t = D.todo, part = (title, list, f, why) => list.length > 0 && section(title + ' (' + list.length + ')', why && p(why, 'small'), rows(list.map(f))), soon = D.events.filter(e => e.status === 'Booked' && e.day >= D.today && e.day <= D.today + 7).sort((a, b) => a.day - b.day);
+  return [h('h1', 'Today, ' + shortDay(D.today)), !D.bankReady && own() && tell('warn', 'Add your bank details', 'Clients cannot pay from their page until you fill in the Settings tab of your Sheet.'),
+    part('Problems on the day', t.problems, x => card(ev(x.event).name, x.what + '. ' + x.note, look(x.event, 'day'))),
+    soon.length > 0 && section('This week', rows(soon.map(e => item(e.name, e.venue, el('b', { textContent: e.day === D.today ? 'Today' : shortDay(e.day) }), () => openEvent(e.id, 'day'))))),
+    part('Check your bank', t.checks, x => checkCard(x), 'Mark a payment only after you see it in your bank app. A screenshot is not proof.'),
+    part('Clients asked for something', t.requests, x => card(ev(x.event).name, x.text, button('Answer', () => answerSheet(x)), look(x.event))),
+    part('Enquiries and quotes to chase', t.chase.map(ev), e => card(e.name, e.status === 'Enquiry' ? 'Waiting for a quote' : e.accepted ? 'Accepted, waiting for the deposit' : e.until < D.today ? 'The quote has expired' : 'Quote sent, good until ' + shortDay(e.until), toClient('Message them', e.status === 'Enquiry' ? 'Enquiry Follow-up' : e.until < D.today && !e.accepted ? 'Quote Expired' : 'Quote Follow-up', e, {}, 'main'), look(e.id, 'quote'), quick('Remind me in 3 days', 'followUp', { event: e.id, days: 3 }))),
+    part('Clients to remind', t.collect, x => { const e = ev(x.event); return card(e.name + ', ' + naira(x.amount), x.stage + (x.day < D.today ? ' was due ' : ' is due ') + shortDay(x.day), toClient('Remind them', x.day < D.today ? 'Payment Reminder' : 'Payment Coming Up', e, { amount: plainNumber(x.amount), date: longDay(x.day) }, 'main'), look(e.id, 'money')); }),
+    part('Vendors to pay', t.pay, x => card(x.name + ', ' + naira(x.amount), ev(x.event).name + '. Due ' + shortDay(x.day), look(x.event, 'vendors'))),
+    part('Vendors who have not confirmed', t.confirm, x => card(x.name, ev(x.event).name + ', ' + shortDay(ev(x.event).day), look(x.event, 'vendors'))),
+    part('Tasks due this week', t.tasks, x => card(x.task, ev(x.event).name + '. ' + mate(x.person).name + ', ' + (x.day < D.today ? 'was due ' : '') + shortDay(x.day), quick('Done', 'taskStatus', { event: x.event, id: x.id, done: true }), look(x.event, 'tasks'))),
+    part('Past events to finish', t.finish.map(ev), e => card(e.name, shortDay(e.day), own() && quick('Mark as finished', 'eventStatus', { event: e.id, to: 'Completed' }), look(e.id, 'vendors'))),
+    part('Ask for a review', t.reviews.map(ev), e => card(e.name, 'They agreed to get messages.', toClient('Ask them', 'Ask For A Review', e, {}, 'main'), quick('Asked', 'reviewAsked', { event: e.id }))),
+    !count() && tell('good', 'Nothing is waiting for you', 'New enquiries and payments show here.')];
+}
+function checkCard(x) {
+  const amount = number(plainNumber(x.amount)), done = (d, r) => { close(); note(d.text); if (r.done.booked) bookedSheet(r.done.event); };
+  return card(ev(x.event).name + ', ' + naira(x.amount), x.method + ', ' + shortDay(x.day), button('Check it', () => sheet('Is it in your bank?', p(ev(x.event).name), x.receipt && link('See the receipt', x.receipt, 'other'), field('Amount in your bank (₦)', amount, 'Change it if a different amount came in'), (() => { const err = errorLine(), key = newKey(), b = button('Yes, I can see it', () => run(b, err, 'seenPayment', { key, id: x.id, yes: true, amount: clean(amount) }, done)); return [err, b]; })(), sure('Remove it, no money came', 'seenPayment', { id: x.id, yes: false }))), look(x.event, 'money'));
+}
+function bookedSheet(id) { const e = ev(id); sheet('Booked', p(e.name + ' is booked for ' + longDay(e.day) + '. The task list is ready.'), toClient('Tell the client on WhatsApp', 'Date Booked', e, {}, 'main')); }
+function answerSheet(x) { sheet('Their request', p(x.text, 'lead keep'), ev(x.event).status === 'Booked' && button('Send a price for it', () => extraSheet(x.event, x.id)), message('Reply on WhatsApp', 'Event Page', client(ev(x.event).client).phone, { name: first(client(ev(x.event).client).name), event: ev(x.event).name, link: D.eventPage + ev(x.event).code }), quick('Close the request', 'requestDone', { event: x.event, id: x.id }, d => { close(); note(d.text); })); }
+
+// ---- events
+const STATE = { Enquiry: 'warn', Quoted: 'warn', Booked: 'good', Completed: '', Cancelled: 'bad', Lost: 'bad' };
+const stateWord = e => e.status === 'Completed' ? 'Finished' : e.status === 'Quoted' && e.accepted ? 'Accepted' : e.status;
+function eventsPage() {
+  const groups = { Coming: e => e.status === 'Booked', Enquiries: e => e.status === 'Enquiry' || e.status === 'Quoted', Finished: e => e.status === 'Completed', Closed: e => e.status === 'Lost' || e.status === 'Cancelled' }, box = el('div'), find = el('input', { type: 'search', value: search });
+  const list = () => { const q = search.toLowerCase(), l = D.events.filter(e => q ? (e.name + ' ' + client(e.client).name + ' ' + client(e.client).phone).toLowerCase().includes(q) : groups[filter](e)).sort((a, b) => filter === 'Coming' || filter === 'Enquiries' ? a.day - b.day : b.day - a.day); box.replaceChildren(rows(l.map(e => item(e.name, shortDay(e.day) + ', ' + plural(e.guests, 'guest') + (e.balance > 0 ? '. ' + naira(e.balance) + ' to collect' : ''), chip(stateWord(e), STATE[e.status]), () => openEvent(e.id))), q ? 'No event or client by that name.' : 'Nothing here yet.')); };
+  find.oninput = () => { search = find.value.trim(); list(); }; list();
+  return [h('h1', 'Events'), button('Add an enquiry', newEventSheet), field('Find an event or client', find), el('div', { className: 'tabs' }, Object.keys(groups).map(g => el('button', { type: 'button', textContent: g, attrs: { 'aria-pressed': g === filter }, onclick: () => { filter = g; search = ''; draw(); } }))), box];
+}
+const people = value => choose(D.team.map(t => [t.id, t.name + ', ' + t.role]), value);
+function newEventSheet() {
+  const name = text('', 60, true), phone = el('input', { type: 'tel', required: true }), type = choose(D.lists.types), day = dateBox(0, { min: isoDay(D.today) }), guests = number(), venue = text('', 100), source = choose(D.lists.sources), words = el('textarea', { maxLength: 500 }), lead = people(D.me.id || D.team[0]?.id), ok = tick('They agreed to get offers and anniversary messages');
+  form('New enquiry', [field('Client name', name), field('WhatsApp number', phone), field('Type of event', type), el('div', { className: 'pair' }, field('Date', day), field('Guests', guests)), field('Venue', venue), field('What they want', words), field('How they found you', source), field('Who leads it', lead), ok.row], 'Save enquiry', 'addEvent', () => ({ name: name.value, phone: phone.value, type: type.value, day: dayFrom(day.value), guests: clean(guests), venue: venue.value, source: source.value, words: words.value, lead: lead.value, ok: ok.box.checked }), d => openEvent(d.event, 'quote'));
+}
+const PARTS = () => [['about', 'Details'], ['quote', E.status === 'Enquiry' || E.status === 'Quoted' ? 'Quote' : 'Items'], ['money', 'Payments'], ...(['Enquiry', 'Quoted', 'Lost'].includes(E.status) ? [] : [['vendors', 'Vendors'], ['tasks', 'Tasks'], ['day', 'Run sheet']])];
+function eventPage() {
+  const parts = PARTS(); if (!parts.some(x => x[0] === part)) part = 'about';
+  return [button('Back to ' + (tab === 'today' ? 'today' : tab), () => history.back(), 'plain back'), h('h1', E.name), p(longDay(E.day) + (E.day >= D.today && E.status === 'Booked' ? ', ' + (E.day === D.today ? 'today' : plural(E.day - D.today, 'day') + ' to go') : ''), 'small'), chip(stateWord(E), STATE[E.status]),
+    el('div', { className: 'tabs' }, parts.map(x => el('button', { type: 'button', textContent: x[1], attrs: { 'aria-pressed': x[0] === part }, onclick: () => { part = x[0]; Q = null; draw(); } }))), { about: aboutPart, quote: quotePart, money: moneyPart, vendors: vendorsPart, tasks: tasksPart, day: dayPart }[part]()];
+}
+function aboutPart() {
+  const e = E, live = e.status === 'Booked', wants = e.wanted.map(id => of('prices', id)?.name).filter(Boolean);
+  return [e.sameDay > 0 && tell('warn', 'Same day as ' + plural(e.sameDay, 'other booked event'), 'Check your team and vendors.'),
+    section('', el('dl', { className: 'sum' }, [['Client', e.clientName], ['Phone', '+' + e.phone], ['Type', e.type], ['Guests', plainNumber(e.guests)], ['Venue', e.venue || 'Not set'], ['Budget', e.budget ? naira(e.budget) : ''], ['Asked for', wants.join(', ')], ['Their words', e.words], ['Lead', mate(e.lead).name], ['Found us on', e.source], ['Our notes', e.notes]].filter(x => x[1]).map(x => el('div', { className: 'wide' }, el('dt', { textContent: x[0] }), el('dd', { textContent: x[1] }))))),
+    el('div', { className: 'pair' }, link('WhatsApp', wa(e.phone), 'other'), link('Call', 'tel:+' + e.phone, 'other')), !['Lost', 'Cancelled'].includes(e.status) && message('Send their private page', 'Event Page', e.phone, { name: first(e.clientName), event: e.name, link: D.eventPage + e.code }), link('See what the client sees', '../event/#/' + e.code, 'plain'),
+    e.requests.some(q => !q.done) && section('They asked for', rows(e.requests.filter(q => !q.done).map(q => card(q.text, '', button('Answer', () => answerSheet({ ...q, event: e.id })))))),
+    section('Change', button('Change the event', editSheet, 'other'), button('Change the client', clientSheet, 'other'),
+      own() && live && e.day <= D.today && quick('Mark as finished', 'eventStatus', { event: e.id, to: 'Completed' }, d => { part = 'vendors'; draw(true); note(d.text); }, 'main'), own() && e.status === 'Quoted' && sure('Book without the deposit', 'eventStatus', { event: e.id, to: 'Booked' }, () => bookedSheet(e.id)),
+      ['Enquiry', 'Quoted'].includes(e.status) && sure('Mark as lost', 'eventStatus', { event: e.id, to: 'Lost' }), e.status === 'Lost' && quick('Open it again', 'eventStatus', { event: e.id, to: 'Enquiry' }), own() && live && sure('Cancel this event', 'eventStatus', { event: e.id, to: 'Cancelled' }))];
+}
+function editSheet() { const e = E, title = text(e.name, 60, true), type = choose(D.lists.types, e.type), day = dateBox(e.day), guests = number(e.guests), venue = text(e.venue, 100), lead = people(e.lead), notes = el('textarea', { value: e.notes, maxLength: 500 }); form('Change the event', [field('Event name', title, 'Clients see this name'), field('Type', type), el('div', { className: 'pair' }, field('Date', day), field('Guests', guests)), e.status === 'Booked' && p('If you change the date, unpaid dates and open tasks move with it, and every vendor must confirm again.', 'small'), field('Venue', venue), field('Who leads it', lead), field('Our notes', notes, 'Clients never see these')], 'Save', 'saveEvent', () => ({ event: e.id, title: title.value, type: type.value, day: dayFrom(day.value), guests: clean(guests), venue: venue.value, lead: lead.value, notes: notes.value })); }
+function clientSheet() { const c = client(E.client), name = text(c.name, 60, true), phone = el('input', { type: 'tel', value: '+' + c.phone, required: true }), ok = tick('They agreed to get offers and anniversary messages', c.ok); form('Change the client', [field('Name', name), field('WhatsApp number', phone), ok.row], 'Save', 'saveClient', () => ({ id: c.id, event: E.id, name: name.value, phone: phone.value, ok: ok.box.checked })); }
+
+// ---- quote builder
+const howMany = i => i.per > 0 ? Math.max(1, Math.ceil(E.guests / i.per)) : 1, itemOf = id => of('prices', id);
+const lineFrom = i => ({ item: i.id, name: i.name, qty: howMany(i), price: i.price, cost: i.cost || 0, old: i.old });
+function startQuote() { const lines = E.lines.filter(l => l.kind === 'Original').map(l => ({ ...l })); Q = { lines: lines.length ? lines : E.wanted.map(itemOf).filter(Boolean).map(lineFrom), discount: E.discount || '', dirty: !lines.length && E.wanted.length > 0, key: newKey() }; }
+function quotePart() {
+  if (!['Enquiry', 'Quoted'].includes(E.status)) return itemsPart();
+  if (!Q) startQuote();
+  const err = errorLine(), foot = el('div', { className: 'total', attrs: { 'aria-live': 'polite' } }), lines = el('div'), sum = () => Q.lines.reduce((t, l) => t + (Number(l.qty) || 0) * (Number(l.price) || 0), 0) - (Number(Q.discount) || 0), cost = () => Q.lines.reduce((t, l) => t + (Number(l.qty) || 0) * (l.cost || 0), 0);
+  const save = button('Save the quote', () => run(save, err, 'saveQuote', { key: Q.key, event: E.id, discount: Q.discount || 0, lines: Q.lines.map(l => ({ id: l.id, item: l.item, name: l.name, cost: l.cost, qty: l.qty, price: own() ? l.price : '' })) }, d => { Q = null; draw(); note(d.text); })), actions = el('div');
+  const totals = () => { const t = sum(), gain = t - cost(), rate = t > 0 ? gain / t : 0; foot.replaceChildren(el('div', {}, el('span', { textContent: 'Total' }), el('b', { textContent: naira(t) })), own() ? el('div', { className: 'small' + (t > 0 && rate < D.lowest ? ' minus' : '') }, el('span', { textContent: 'Profit' + (t > 0 && rate < D.lowest ? ', below your limit' : '') }), el('span', { textContent: naira(gain) + ' (' + Math.round(rate * 100) + '%)' })) : ''); actions.replaceChildren(...(Q.dirty ? [save] : E.lines.length ? sendBox() : [])); };
+  const touched = () => { Q.dirty = true; Q.key = newKey(); totals(); };
+  const drawLines = () => lines.replaceChildren(...Q.lines.map((l, n) => { const qty = el('input', { inputMode: 'numeric', value: l.qty }), price = el('input', { inputMode: 'numeric', value: l.price, disabled: !own() }), each = el('b', { textContent: naira(l.qty * l.price) }), upd = () => { l.qty = Number(clean(qty)); l.price = Number(clean(price)); each.textContent = naira((l.qty || 0) * (l.price || 0)); touched(); }; qty.oninput = price.oninput = upd;
+    return el('div', { className: 'line' }, el('div', { className: 'item', style: 'min-height:0;padding:0' }, el('div', {}, el('strong', { textContent: l.name })), each), l.old && p('This price is old. Check it with the vendor.', 'small'), el('div', { className: 'three' }, field('How many', qty), field('Price each (₦)', price), button('Remove', () => { Q.lines.splice(n, 1); drawLines(); touched(); }, 'plain'))); }), Q.lines.length ? '' : p('Add the first item below.', 'none'));
+  const pickItem = choose([['', 'Choose an item'], ...D.prices.filter(i => i.price > 0).map(i => [i.id, i.name + ', ' + naira(i.price)])], ''); pickItem.onchange = () => { const i = itemOf(pickItem.value); if (!i) return; Q.lines.push(lineFrom(i)); pickItem.value = ''; drawLines(); touched(); };
+  const off = el('input', { inputMode: 'numeric', value: Q.discount, disabled: !own() }); off.oninput = () => { Q.discount = clean(off); touched(); };
+  drawLines(); totals();
+  return [section('', E.budget > 0 && p('Their budget is ' + naira(E.budget) + ' for ' + plural(E.guests, 'guest') + '.', 'small'), E.status === 'Quoted' && tell(E.accepted ? 'good' : E.until < D.today ? 'bad' : '', E.accepted ? 'The client accepted this quote' : E.until < D.today ? 'This quote has expired' : 'Good until ' + longDay(E.until), E.accepted ? 'It is booked when you mark the deposit as seen.' : 'If you change it, send it again.'), lines, field('Add an item', pickItem), own() && button('Add something not on the list', () => customSheet(x => { Q.lines.push(x); drawLines(); touched(); }), 'plain'), field('Discount (₦)', off), err, actions, foot)];
+}
+function customSheet(add) { const n = text('', 60, true), q = number(1), c = number(0), pr = number(); sheet('Something else', el('form', { onsubmit: e => { e.preventDefault(); add({ item: '', name: n.value.trim(), qty: Number(clean(q)), cost: Number(clean(c)), price: Number(clean(pr)) }); close(); } }, field('What is it?', n), field('How many', q), field('Cost to you, each (₦)', c), field('Price to the client, each (₦)', pr), el('button', { className: 'main', textContent: 'Add it' }))); }
+const sendWords = e => toClient('Send it on WhatsApp', 'Quote Ready', e, { amount: plainNumber(e.agreed), date: longDay(e.until) }, 'main');
+function sendBox() {
+  const expired = E.status === 'Quoted' && E.until < D.today && !E.accepted, err = errorLine(), key = newKey(), b = button(expired ? 'Use these prices again' : 'Make it ready to send', () => run(b, err, 'sendQuote', { key, event: E.id }, () => { const e = ev(E.id); sheet('Ready to send', p('The client can open the quote, accept it and see each payment date.'), sendWords(e)); }));
+  const f = errorLine(), k2 = newKey(), c = button("Update to today's prices", () => run(c, f, 'saveQuote', { key: k2, fresh: true, event: E.id, lines: E.lines.filter(l => l.kind === 'Original').map(l => ({ id: l.id, qty: l.qty })) }, d => { Q = null; draw(); note(d.text); }), 'other');
+  if (E.status === 'Quoted' && !expired) return [sendWords(ev(E.id)), section('Payment dates', planList())];
+  return [b, err, c, f];
+}
+const planList = () => el('dl', { className: 'sum' }, E.plan.map(x => el('div', {}, el('dt', {}, x.stage + ' ', el('span', { className: 'small', textContent: shortDay(x.day) + ' ' }), ['PAID', 'OVERDUE', 'DUE SOON'].includes(x.status) && chip({ PAID: 'Paid', OVERDUE: 'Overdue', 'DUE SOON': 'Due soon' }[x.status], { PAID: 'good', OVERDUE: 'bad', 'DUE SOON': 'warn' }[x.status])), el('dd', { textContent: naira(x.amount) }))));
+function itemsPart() {
+  const show = l => item(l.name, l.qty > 1 ? plainNumber(l.qty) + ' at ' + naira(l.price) : '', el('b', { textContent: naira(l.qty * l.price) })), extra = E.lines.filter(l => l.kind === 'Extra');
+  return [section('In the quote', rows(E.lines.filter(l => l.kind === 'Original' && l.ok !== 'No').map(show), 'Nothing.'), E.discount > 0 && item('Discount', '', el('b', { textContent: '-' + naira(E.discount) }))),
+    section('Added later', rows(extra.map(l => l.ok === 'Waiting' ? card(l.name + ', ' + naira(l.qty * l.price), 'Waiting for the client to approve', toClient('Send it', 'Extra To Approve', E, { amount: plainNumber(l.qty * l.price) }, 'main'), quick('They said yes', 'extraAnswer', { event: E.id, id: l.id, yes: true }), quick('They said no', 'extraAnswer', { event: E.id, id: l.id, yes: false })) : item(l.name, l.ok === 'Yes' ? 'Approved' : 'Declined', el('b', { textContent: naira(l.qty * l.price) }))), 'Nothing yet.'), E.status === 'Booked' && button('Add an extra', () => extraSheet(E.id), 'other')), section('', sum(['Total agreed', naira(E.agreed), 'all']))];
+}
+function extraSheet(id, request) {
+  const it = choose([...D.prices.filter(i => i.price > 0).map(i => [i.id, i.name + ', ' + naira(i.price)]), ...(own() ? [['', 'Something not on the list']] : [])]), q = number(1), n = text('', 60), c = number(0), pr = number(0), more = el('div', { hidden: true }, field('What is it?', n), field('Cost to you, each (₦)', c), field('Price to the client, each (₦)', pr)); it.onchange = () => { more.hidden = !!it.value; };
+  form('Add an extra', [field('Item', it), more, field('How many', q), p('It joins the bill only when the client approves it.', 'small')], 'Save extra', 'addExtra', () => ({ event: id, request, item: it.value, qty: clean(q), name: n.value, cost: clean(c), price: clean(pr) }), d => sheet('Now ask the client', p('They can approve it on their page.'), toClient('Send it on WhatsApp', 'Extra To Approve', ev(id), { amount: plainNumber(d.amount) }, 'main')));
+}
+
+// ---- payments of one event
+function moneyPart() {
+  const e = E, m = e.money, late = { 'USING OTHER MONEY': ['bad', 'This event is using other money', 'You have paid out more than this client has paid you.'], 'SHORT SOON': ['warn', 'Money will be short soon', 'Vendors due in the next 7 days cost more than this client has left.'], 'COLLECT BALANCE': ['warn', 'Collect the balance', 'The event is over and the client still owes you.'], 'PAY VENDORS': ['warn', 'Pay the vendors', 'The event is over and you still owe vendors.'] }[m?.check];
+  return [late && tell(...late), section('Client', sum(['Agreed', naira(e.agreed)], ['Paid', naira(e.paid)], ['Left to pay', naira(e.status === 'Quoted' ? e.agreed - e.paid : e.balance), 'all']), ['Quoted', 'Booked', 'Completed'].includes(e.status) && button('Add a payment', () => paySheet(false)), own() && e.paid > 0 && button('Record a refund', () => paySheet(true), 'other')),
+    e.plan.length > 0 && section('Payment dates', planList(), own() && m.unplanned !== 0 && ['Booked', 'Completed'].includes(e.status) && p(naira(Math.abs(m.unplanned)) + (m.unplanned > 0 ? ' of the bill has no payment date. Add it in the Payment Plan tab of your Sheet.' : ' more is planned than the bill.'), 'small')),
+    section('Payments', rows(e.payments.map(x => item((x.kind === 'Refund' ? 'Returned ' : '') + naira(x.amount), shortDay(x.day) + ', ' + x.method, x.seen ? chip('Seen', 'good') : own() ? button('Check it', () => checkCardOpen(x), 'plain') : chip('Waiting for the owner', 'warn'))), 'None yet.')),
+    own() && !['Enquiry', 'Quoted', 'Lost'].includes(e.status) && [section('Is it making money?', p(naira(m.profit), 'big' + (m.profit < 0 ? ' minus' : '')), p(e.status === 'Completed' || e.status === 'Cancelled' ? 'Final profit from this event.' : 'Expected profit, if costs stay as they are.', 'small'), sum(['Vendor costs', naira(m.vendors)], ['Costs you expected in the quote', naira(m.quotedCost)], ['Other costs', naira(m.other)], ['Paid out so far', naira(m.out)], ["This client's money left", naira(m.left)], ['Still to pay vendors', naira(m.owed)])),
+      section('Other costs', rows(e.costs.map(c => item(naira(c.amount), c.category + (c.what ? ', ' + c.what : '') + ', ' + shortDay(c.day), sure('Remove', 'removeCost', { event: e.id, id: c.id }, d => note(d.text), 'plain'))), 'None yet.'), button('Add a cost', () => costSheet(e.id), 'other'))]];
+}
+function checkCardOpen(x) { const t = D.todo.checks.find(c => c.id === x.id); if (t) checkCard(t).querySelector('button').click(); }
+function paySheet(refund) { const left = Math.max(0, E.agreed - E.paid), next = E.plan.find(x => x.left > 0), a = number(refund ? '' : plainNumber(next ? next.left : left)), m = choose(D.lists.methods), n = text(); form(refund ? 'Record a refund' : 'Add a payment', [field('Amount (₦)', a, refund ? 'Send the money yourself first.' : own() ? 'Only money you can see in your bank or hold in cash.' : 'It counts after the owner sees it in the bank.'), field('How', m), field('Note', n)], refund ? 'Record refund' : 'Save payment', 'addPayment', () => ({ event: E.id, refund, amount: clean(a), method: m.value, note: n.value }), d => { close(); note(d.text); if (d.booked) bookedSheet(E.id); }); }
+function costSheet(id) { const c = choose(D.lists.costs), w = text(), a = number(), d = dateBox(D.today, { max: isoDay(D.today) }); form('Add a cost', [field('For', c), field('What was it?', w), field('Amount (₦)', a), field('Date', d), p('Do not add vendors here. Pay them from the Vendors tab.', 'small')], 'Save cost', 'addCost', () => ({ event: id, category: c.value, what: w.value, amount: clean(a), day: dayFrom(d.value) })); }
+
+// ---- vendors of one event
+function vendorsPart() {
+  const e = E, done = e.status === 'Completed';
+  return [section('Vendors', rows(e.bookings.map(b => {
+    const fill = { name: b.name, event: e.name, date: longDay(e.day), time: say24(b.arrival), link: D.vendorPage + b.code };
+    return b.cancelled ? el('div', { className: 'done' }, item(b.name, 'Cancelled' + (b.paid ? '. ' + naira(b.paid) + ' was paid' : ''), own() && b.paid > 0 && button('Refund', () => vendorPay(b, true), 'plain'))) : el('div', { className: 'card' }, item(b.name, b.service + ', arrives ' + say24(b.arrival), b.arrived ? chip('Arrived ' + clock(b.arrived), 'good') : b.confirmed ? chip('Confirmed', 'good') : chip('Not confirmed', 'warn')), b.payer === 'Client' ? p('The client pays them.', 'small') : p(naira(b.cost) + '. ' + (b.left > 0 ? naira(b.left) + ' left, due ' + shortDay(b.due) : 'Fully paid') + '.', 'small'), done && p(b.rating ? 'You gave ' + b.rating + ' out of 5.' : 'Not rated yet.', 'small'),
+      el('div', { className: 'pair' }, done ? button(b.rating ? 'Change rating' : 'Rate them', () => rateSheet(b), b.rating ? 'other' : 'main') : message('Send details', 'Vendor Link', b.phone, fill, b.confirmed ? 'other' : 'main'), own() && b.left > 0 && button('Pay', () => vendorPay(b), 'other'), !done && button('More', () => bookingSheet(b), 'other'))); }), 'No vendors yet.'), e.status === 'Booked' && button('Add a vendor', () => bookSheet()))];
+}
+function bookingSheet(b) { const go = to => ({ event: E.id, id: b.id, to }), back = d => { close(); note(d.text); }; sheet(b.name, el('div', { className: 'pair' }, link('WhatsApp', wa(b.phone), 'other'), link('Call', 'tel:+' + b.phone, 'other')), !b.arrived && quick(b.confirmed ? 'Mark as not confirmed' : 'They confirmed', 'vendorStatus', go(b.confirmed ? 'waiting' : 'confirmed'), back), !b.arrived && E.day <= D.today && quick('They have arrived', 'vendorStatus', go('arrived'), back), button('Change price, time or date', () => bookSheet(b), 'other'), own() && b.paid > 0 && button('Record a refund', () => vendorPay(b, true), 'other'), sure('Cancel this vendor', 'vendorStatus', go('cancelled'))); }
+function bookSheet(b) {
+  const v = choose(D.vendors.slice().sort((x, y) => x.category < y.category ? -1 : 1).map(x => [x.id, x.category + ': ' + x.name + (x.rating ? ', ' + x.rating.toFixed(1) + ' of 5' : '')])), s = text(b?.service || '', 60), c = number(b?.cost ?? ''), who = choose([['Us', 'We pay them'], ['Client', 'The client pays them']], b?.payer || 'Us'), due = dateBox(b?.due || E.day - 3), t = el('input', { type: 'time', required: true, value: b?.arrival || '08:00' });
+  form(b ? 'Change ' + b.name : 'Add a vendor', [!b && field('Vendor', v), field('What they will do', s), field('Agreed price (₦)', c), field('Who pays', who), field('We pay the balance on', due), field('They must arrive by', t)], b ? 'Save' : 'Add vendor', 'bookVendor', () => ({ event: E.id, id: b?.id, vendor: v.value, service: s.value, cost: clean(c), payer: who.value, due: dayFrom(due.value), arrival: t.value }), d => { close(); note(d.text); });
+}
+function vendorPay(b, refund = false) { const a = number(plainNumber(refund ? b.paid : b.left)), m = choose(D.lists.methods), n = text(); form(refund ? 'Refund from ' + b.name : 'Pay ' + b.name, [field('Amount (₦)', a, refund ? 'They have received ' + naira(b.paid) : 'Send the money yourself first. You owe ' + naira(b.left)), !refund && p("This client's money left: " + naira(E.money.left) + '.', 'small'), field('How', m), field('Note', n)], refund ? 'Record refund' : 'Record payment', 'payVendor', () => ({ event: E.id, id: b.id, refund, amount: clean(a), method: m.value, note: n.value })); }
+function rateSheet(b) { const r = choose([['5', '5, excellent'], ['4', '4, good'], ['3', '3, okay'], ['2', '2, poor'], ['1', '1, never again']], String(b.rating || 5)), t = tick('They came on time', b.onTime !== 'No'); form('Rate ' + b.name, [field('How did they do?', r), t.row], 'Save rating', 'rateVendor', () => ({ event: E.id, id: b.id, rating: r.value, onTime: t.box.checked })); }
+
+// ---- tasks and run sheet of one event
+function tasksPart() {
+  const row = t => el('div', { className: 'item' + (t.done ? ' done' : '') }, el('div', {}, el('strong', { textContent: t.task }), el('span', { textContent: mate(t.person).name + ', ' + shortDay(t.day) }), !t.done && t.day < D.today && chip('Late', 'bad')), el('div', {}, quick(t.done ? 'Undo' : 'Done', 'taskStatus', { event: E.id, id: t.id, done: !t.done }, null, 'plain'))), open = E.tasks.filter(t => !t.done), done = E.tasks.filter(t => t.done);
+  return [section(plural(open.length, 'task') + ' left', rows(open.map(row), 'All done.'), button('Add a task', () => { const t = text('', 120, true), d = dateBox(D.today), w = people(E.lead); form('Add a task', [field('Task', t), field('Do it by', d), field('Who', w)], 'Save task', 'addTask', () => ({ event: E.id, task: t.value, day: dayFrom(d.value), person: w.value })); }, 'other')), done.length > 0 && el('details', {}, el('summary', { textContent: 'Done (' + done.length + ')' }), rows(done.map(row)))];
+}
+function dayPart() {
+  const kind = { Done: 'good', Doing: 'warn', Problem: 'bad' }, days = [-1, 0, 1].filter(d => E.steps.some(s => s.day === d)), who = [...new Set(E.steps.map(s => s.person))].map(mate).filter(t => t.code);
+  if (!E.steps.length) return [section('Run sheet', p('The list of what happens, when, and who does it. Start from the usual list, then change it.'), E.status === 'Booked' && quick('Start the run sheet', 'startRun', { event: E.id }, null, 'main'), E.status === 'Booked' && button('Add one step', () => stepSheet(), 'other'))];
+  return [section('Run sheet', p(plural(E.steps.filter(s => s.status === 'Done').length, 'step') + ' done of ' + E.steps.length + '.', 'small'), days.map(d => [days.length > 1 && h('h3', d < 0 ? 'The day before' : d ? 'The day after' : 'Event day'), rows(E.steps.filter(s => s.day === d).map(s => item(say24(s.time) + '  ' + s.what, mate(s.person).name + (s.note ? '. ' + s.note : ''), s.status === 'To Do' ? chip('To do') : chip(s.status === 'Done' && s.done ? 'Done ' + clock(s.done) : s.status, kind[s.status]), () => stepSheet(s))))]), E.status === 'Booked' && button('Add a step', () => stepSheet(), 'other')),
+    E.status === 'Booked' && section('Send each person their page', p('Each link is private to that person. It shows no prices.', 'small'), rows(who.map(t => item(t.name, t.role, message('Send', 'Team Link', t.phone, { name: t.name, event: E.name, date: longDay(E.day), link: D.teamPage + t.code }, 'plain')))))];
+}
+function stepSheet(s) {
+  const t = el('input', { type: 'time', required: true, value: s?.time || '09:00' }), w = text(s?.what || '', 120, true), who = people(s?.person || E.lead), d = choose([['-1', 'The day before'], ['0', 'Event day'], ['1', 'The day after']], String(s?.day ?? 0));
+  form(s ? 'Change step' : 'Add a step', [field('Time', t), field('What happens', w), field('Who', who), field('Day', d)], 'Save step', 'saveStep', () => ({ event: E.id, id: s?.id, time: t.value, what: w.value, person: who.value, day: d.value }));
+  if (s) $('dlg').firstElementChild.append(quick(s.status === 'Done' ? 'Mark as not done' : 'Mark as done', 'stepStatus', { event: E.id, id: s.id, status: s.status === 'Done' ? 'To Do' : 'Done' }, d => { close(); note(d.text); }), sure('Remove this step', 'removeStep', { event: E.id, id: s.id }));
+}
+
+// ---- vendors list
+function vendorsPage() {
+  const cats = [...new Set(D.vendors.map(v => v.category))].sort();
+  return [h('h1', 'Vendors'), button('Add a vendor', () => vendorSheet()), cats.map(c => section(c, rows(D.vendors.filter(v => v.category === c).sort((a, b) => b.rating - a.rating).map(v => item(v.name, [plural(v.jobs, 'job'), v.rating ? v.rating.toFixed(1) + ' of 5' : 'not rated', v.onTime >= 0 ? Math.round(v.onTime * 100) + '% on time' : '', v.backup ? 'backup' : ''].filter(Boolean).join(', '), v.owed > 0 && own() ? el('b', { textContent: 'You owe ' + naira(v.owed) }) : '', () => vendorSheet(v))))))];
+}
+function vendorSheet(v) { const n = text(v?.name || '', 60, true), c = choose(D.lists.categories, v?.category), t = el('input', { type: 'tel', required: true, value: v ? '+' + v.phone : '' }), b = tick('Backup choice', v?.backup), w = text(v?.notes || '', 300); form(v ? v.name : 'Add a vendor', [v && el('div', { className: 'pair' }, link('WhatsApp', wa(v.phone), 'other'), link('Call', 'tel:+' + v.phone, 'other')), field('Name', n), field('What they do', c), field('WhatsApp number', t), b.row, field('Notes', w)], 'Save vendor', 'saveVendor', () => ({ id: v?.id, name: n.value, category: c.value, phone: t.value, backup: b.box.checked, notes: w.value })); }
+
+// ---- business money
+function moneyPage() {
+  const box = el('div', {}, p('Working it out…', 'none')), s = choose([['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last 12 months']], String(span)), load = async () => { try { cash = cash || await ask('money', [{ from: D.today - span, to: D.today }], pin); box.replaceChildren(...moneyView(cash).flat(9).filter(Boolean)); } catch (e) { box.replaceChildren(tell('bad', '', e.message), button('Try again', load)); } };
+  periodPick = s; s.onchange = () => { span = Number(s.value); cash = null; load(); };
+  load();
+  return [h('h1', 'Money'), box];
+}
+let periodPick;
+function moneyView(m) {
+  const bank = () => { const a = number(plainNumber(m.bank)); form('Bank balance', [field('In the business account now (₦)', a, 'Type what your bank app shows')], 'Save balance', 'setBank', () => ({ amount: clean(a) })); };
+  return [m.old && tell('warn', 'Update the bank balance first', m.moved ? 'You have recorded money in or out since you last typed it, so the figure below is wrong until you update it.' : 'It was not typed today, so the figure below may be wrong.'), section('Safe to spend', p(naira(m.safe), 'big' + (m.safe < 0 ? ' minus' : '')), p(m.safe < 0 ? 'You are using clients\' money. Do not take anything out for yourself.' : 'What is yours after setting aside money that belongs to others.', 'small'), sum(['In the bank' + (m.bankDay ? ', ' + shortDay(m.bankDay) : ''), naira(m.bank)], ["Clients' money for events not done", '-' + naira(m.clients)], ['Vendors unpaid for finished events', '-' + naira(m.vendors)], ['Aso ebi money we hold', '-' + naira(m.aso)]), button('Update the bank balance', bank)),
+    section('Finished events', field('Show', periodPick), sum(['Events', String(m.finished)], ['Agreed with clients', naira(m.agreed)], ['Vendors', '-' + naira(m.vendorCosts)], ['Transport and other costs', '-' + naira(m.other)], ['Profit from events', naira(m.profit)], ['Rent, adverts and other expenses', '-' + naira(m.expenses)], ['Left for the business', naira(m.kept), 'all'])),
+    m.types.length > 0 && section('Which events pay best', rows(m.types.map(t => item(t.name, plural(t.count, 'event') + ', ' + naira(t.agreed), el('b', { textContent: naira(t.profit) + ' (' + (t.agreed ? Math.round(t.profit / t.agreed * 100) : 0) + '%)' }))))),
+    section('Profit by event', rows(m.events.map(e => item(e.name, (e.status === 'Booked' ? 'Coming, expected' : 'Finished') + ', ' + shortDay(e.day), el('b', { className: e.profit < 0 ? 'minus' : '', textContent: naira(e.profit) }), () => openEvent(e.id, 'money'))), 'None in these dates.')),
+    section('Business expenses', button('Add an expense', () => { const c = choose(D.lists.expenses), w = text(), a = number(), d = dateBox(D.today, { max: isoDay(D.today) }); form('Add an expense', [field('For', c), field('What was it?', w), field('Amount (₦)', a), field('Date', d), p('For one event? Add it inside that event instead.', 'small')], 'Save expense', 'addExpense', () => ({ category: c.value, what: w.value, amount: clean(a), day: dayFrom(d.value) })); }, 'other'), rows(m.list.map(x => item(naira(x.amount), x.category + (x.what ? ', ' + x.what : '') + ', ' + shortDay(x.day), sure('Remove', 'removeExpense', { id: x.id }, d => note(d.text), 'plain'))), 'None in these dates.'))];
+}
+
+// ---- more
+function moreSheet() {
+  sheet('More', p('Signed in as ' + D.me.name + '.'), link('See the enquiry page', '../', 'other'), button('Copy the enquiry link', async () => { try { await navigator.clipboard.writeText(D.site); note('Link copied. Put it in your Instagram bio.'); } catch (e) { note(D.site); } close(); }, 'other'), button('Refresh', async e => { const b = e.currentTarget; b.disabled = true; if (await reload()) close(); b.disabled = false; }, 'other'), section('Price list', rows(D.prices.map(i => item(i.name, i.price ? naira(i.price) : 'No price', i.old && i.price ? chip('Check price', 'warn') : '', own() ? () => priceSheet(i) : null)))), section('This device', button('Sign out', signOut, 'other risk'), p('You are signed out by yourself after ' + HOURS_IN + ' hours.', 'small')));
+}
+function priceSheet(i) { const fixed = i.fixed !== '', a = number(fixed ? i.fixed : i.cost), m = number(Math.round(i.markup * 100)), out = p('', 'lead'), show = () => { out.textContent = fixed ? '' : 'Clients pay ' + naira(Math.ceil(Math.round(Number(clean(a)) * (1 + Number(clean(m)) / 100) * 100) / 1e4 - 1e-9) * 100); }; a.oninput = m.oninput = show; show(); form(i.name, [fixed ? field('Price to the client (₦)', a) : [field('Cost to you (₦)', a), field('Add on top (%)', m), out], p('Quotes you already made keep their old prices.', 'small')], 'Save price', 'savePrice', () => fixed ? { id: i.id, fixed: clean(a) } : { id: i.id, cost: clean(a), markup: clean(m) }, d => { moreSheet(); note(d.text); }); }
+function signOut() { saved.set(''); location.reload(); }
+
+// ---- frame
+const TABS = () => [['today', 'Today', todayPage], ['events', 'Events', eventsPage], ['vendors', 'Vendors', vendorsPage], own() && ['money', 'Money', moneyPage]].filter(Boolean);
+function draw(top) {
+  const tabs = TABS(), now = tabs.find(t => t[0] === tab) || tabs[0], n = count();
+  $('name').textContent = D.business; $('nav').hidden = $('more').hidden = false;
+  $('nav').firstElementChild.replaceChildren(...tabs.map(t => el('button', { type: 'button', onclick: () => { tab = t[0]; E = null; Q = null; draw(true); }, attrs: t === now ? { 'aria-current': 'page' } : {} }, t[1], t[0] === 'today' && n ? el('i', { textContent: n }) : '')));
+  $('view').replaceChildren(...(E ? eventPage() : now[2]()).flat(9).filter(Boolean));
+  const bar = $('view').querySelector('.tabs'), on = bar?.querySelector('[aria-pressed=true]'); if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  if (top) { scrollTo(0, 0); $('view').querySelector('h1').focus({ preventScroll: true }); }
+}
+function loginPage() { const i = el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'current-password', required: true }), err = errorLine(), b = el('button', { className: 'main', textContent: 'Open' }); $('view').replaceChildren(h('h1', 'Manager'), p('For the owner and planners.'), el('form', { onsubmit: async e => { e.preventDefault(); const given = i.value.trim(), d = await working(b, err, 'Opening…', () => ask('load', [{}], given)); if (d?.me) { pin = given; saved.set(pin); D = d; draw(true); } } }, field('Your PIN', i), err, b)); }
+$('more').onclick = moreSheet;
+cloth($('cloth'), ['a', 'day', 'to', 'remember', 'ankara']);
+document.addEventListener('visibilitychange', () => { if (document.hidden || !D) return; if (!saved.get()) return location.reload(); if (!$('dlg').open && !Q?.dirty && !document.activeElement?.matches('input,textarea,select')) reload(); });
+(async () => { const old = saved.get(); if (!old) return loginPage(); $('view').replaceChildren(p('Opening…', 'none')); try { D = await ask('load', [{}], old); pin = old; draw(); } catch (e) { if (e.lost) $('view').replaceChildren(tell('bad', '', e.message), button('Try again', () => location.reload())); else { saved.set(''); loginPage(); } } })();
+</script>
+</body>
+</html>
