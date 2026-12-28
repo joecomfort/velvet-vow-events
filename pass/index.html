@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4A1942">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your pass</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234A1942'/><path d='M22 0h16v100H22z' fill='%23F2B01E'/><path d='M50 0h10v100H50z' fill='%23B5176B'/><path d='M72 0h8v100h-8z' fill='%23E9DCEB'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../app.css">
+<style>
+body{background:var(--mist)}
+.cloth{--h:64px}
+.pass{background:#fff;border-radius:0 0 22px 22px;padding:22px 22px 26px;text-align:center}
+.pass h1{font-size:34px}.pass p{margin-inline:auto}
+.code{width:min(76vw,300px);margin:18px auto 8px}.code svg{display:block;width:100%;height:auto}
+.seat{display:grid;grid-template-columns:1fr 1fr;border-top:2px dashed var(--line);margin:20px -22px 0;padding:18px 22px 0}
+.seat>:only-child{grid-column:1/-1}
+.seat b{display:block;font:700 28px/1.15 Gabarito,system-ui,sans-serif;overflow-wrap:anywhere}
+main{padding-bottom:60px}
+</style>
+</head>
+<body>
+<div id="cloth" class="cloth" aria-hidden="true"></div>
+<main id="view" class="wrap"><p class="small" style="padding:20px 0">Opening your pass…</p></main>
+<div id="note" role="status" hidden></div>
+<script src="../app.js"></script>
+<script src="../qr.js"></script>
+<script>
+let code = '', V = null;
+const keep = { get() { try { return JSON.parse(localStorage.getItem('velvet_pass_' + code)); } catch (e) { return null; } }, set(v) { try { localStorage.setItem('velvet_pass_' + code, JSON.stringify(v)); } catch (e) { /* private browsing */ } } };
+function draw(old) {
+  if (!V.open) { $('view').replaceChildren(el('div', { className: 'pass' }, h('h1', 'This event is over'), p('Thank you, ' + V.name + '. ' + V.business))); return; }
+  document.title = V.event; cloth($('cloth'), [V.event, V.name, V.code]);
+  const pic = el('div', { className: 'code' }); pic.innerHTML = QR.svg('VV:' + V.code); // Drawn here from the pass code only
+  const err = errorLine(), say = (words, yes, cls) => { const b = button(words, async () => { const r = await working(b, err, 'Saving…', () => ask('passReply', [code, yes])); if (r?.event) { V = r; keep.set(V); draw(); note(yes ? 'Thank you. See you there.' : 'Thank you for telling us.'); } else if (r) open(); }, cls); return b; };
+  $('view').replaceChildren(el('div', { className: 'pass' }, h('h1', V.event), p(longDay(V.day), 'lead'), V.venue && p(V.venue), V.rsvp === 'No' ? tell('warn', 'You said you cannot come', 'Changed your mind? Tell us below.') : [pic, p('Show this at the entrance', 'small')], el('div', { className: 'seat' }, el('div', {}, el('span', { className: 'small', textContent: 'Guest' }), el('b', { textContent: V.name }), plural(V.seats, 'seat')), V.table && el('div', {}, el('span', { className: 'small', textContent: 'Sit at' }), el('b', { textContent: V.table })))),
+    old ? tell('warn', 'No network', 'This is the copy saved on your phone. It still works at the entrance.') : '',
+    V.inside ? tell('good', 'You are checked in', 'Enjoy the day.') : V.rsvp === 'Yes' ? el('section', {}, tell('good', 'You are coming', ''), err, say('I can no longer come', false, 'plain')) : el('section', {}, h('h2', 'Can you come?'), V.rsvp === 'Waiting' && p(V.seats > 1 ? 'This pass is for ' + V.seats + ' people.' : 'This pass is for one person.'), err, el('div', { className: 'pair' }, say('Yes, I will come', true, 'main'), V.rsvp !== 'No' && say('No, I cannot', false, 'other'))),
+    V.rsvp !== 'No' ? el('section', {}, h('h2', 'Before you leave home'), p('Take a screenshot of this page, so your pass opens without network. Do not share it: it works once for ' + (V.seats > 1 ? V.seats + ' people.' : 'one person.'))) : '');
+}
+async function open() {
+  code = (/^#\/([0-9a-f]{12})$/.exec(location.hash) || [])[1] || '';
+  if (!code) { $('view').replaceChildren(el('div', { className: 'pass' }, h('h1', 'This pass is not right'), p('Ask the person who invited you to send it again.'))); return; }
+  V = keep.get(); if (V?.event) draw();
+  try { V = await ask('pass', [code]); keep.set(V); draw(); } catch (e) { if (e.lost && V?.event) return draw(true); $('view').replaceChildren(el('div', { className: 'pass' }, h('h1', e.lost ? 'No network' : 'This pass is not right'), p(e.message), button('Try again', open))); }
+}
+addEventListener('hashchange', open); open();
+</script>
+</body>
+</html>
