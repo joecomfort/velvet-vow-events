@@ -44,6 +44,8 @@ dialog::backdrop{background:rgb(46 13 42/.6)}
 .none{color:var(--soft);padding:8px 0}.keep{white-space:pre-line}
 #note{bottom:100px}
 .back{margin-bottom:4px}
+#print{display:none}
+@media print{body>*{display:none!important}#print{display:block!important;font-size:11pt}body{padding:0}#print h1{font-size:20pt}#print h2{font-size:14pt;margin:14pt 0 4pt;break-after:avoid}#print table{width:100%;border-collapse:collapse;table-layout:fixed}#print th:nth-child(1){width:24%}#print th:nth-child(2){width:32%}#print th:nth-child(3){width:9%}#print th,#print td{text-align:left;padding:4pt 6pt;border-bottom:.5pt solid #999;vertical-align:top}#print thead{display:table-header-group}#print tr{break-inside:avoid}#print .box{display:inline-block;width:11pt;height:11pt;border:1pt solid #000;margin-right:3pt}@page{margin:14mm}}
 </style>
 </head>
 <body>
@@ -53,9 +55,10 @@ dialog::backdrop{background:rgb(46 13 42/.6)}
 <nav id="nav" aria-label="Sections" hidden><div></div></nav>
 <dialog id="dlg" aria-labelledby="dlgt"><div class="dlg"></div></dialog>
 <div id="note" role="status" hidden></div>
+<div id="print"></div>
 <script src="../app.js"></script>
 <script>
-let pin = '', D = null, E = null, tab = 'today', part = 'about', filter = 'Coming', search = '', cash = null, span = 90, Q = null;
+let pin = '', D = null, E = null, tab = 'today', part = 'about', filter = 'Coming', search = '', cash = null, span = 90, Q = null, G = null, who = '', only = 'Everyone';
 const HOURS_IN = 12; // Signs out by itself after this many hours
 const saved = { get() { try { const x = JSON.parse(localStorage.getItem('velvet_pin')); return x && Date.now() - x.at < HOURS_IN * 36e5 ? x.pin : ''; } catch (e) { return ''; } }, set(v) { try { v ? localStorage.setItem('velvet_pin', JSON.stringify({ pin: v, at: Date.now() })) : localStorage.removeItem('velvet_pin'); } catch (e) { /* private browsing */ } } };
 const of = (list, id) => D[list].find(x => x.id === id);
@@ -73,13 +76,14 @@ async function run(btn, err, action, args, after) {
   const r = await working(btn, err, 'Saving…', () => ask(action, [args], pin));
   if (r?.sure) { err.append(button('Yes, go ahead', () => run(btn, err, action, { ...args, sure: true }, after), 'other risk')); return; }
   if (r?.refresh) { reload(); return; }
+  if (r?.guests) { G = r.guests; draw(); (after || (d => { close(); note(d.text); }))(r.done, r); return; }
   if (!r?.data) return;
   D = r.data; cash = null; if (r.detail && E) E = r.detail;
   draw();
   (after || (d => { close(); note(d.text); }))(r.done, r);
 }
-async function reload() { try { D = await ask('load', [{}], pin); cash = null; if (E) E = await ask('event', [{ event: E.id }], pin); draw(); return true; } catch (e) { note(e.message); } }
-async function openEvent(id, to = 'about') { note('Opening…'); try { E = await ask('event', [{ event: id }], pin); $('note').hidden = true; part = to; Q = null; close(); draw(true); history.pushState({ in: 1 }, ''); } catch (e) { note(e.message); } }
+async function reload() { try { D = await ask('load', [{}], pin); cash = null; if (E) { E = await ask('event', [{ event: E.id }], pin); if (G) G = await ask('guests', [{ event: E.id }], pin); } draw(); return true; } catch (e) { note(e.message); } }
+async function openEvent(id, to = 'about') { note('Opening…'); try { E = await ask('event', [{ event: id }], pin); $('note').hidden = true; part = to; Q = null; G = null; who = ''; only = 'Everyone'; close(); draw(true); history.pushState({ in: 1 }, ''); } catch (e) { note(e.message); } }
 const leave = () => { E = null; Q = null; draw(true); };
 addEventListener('popstate', () => { if ($('dlg').open) close(); if (E) leave(); });
 
@@ -140,11 +144,11 @@ function newEventSheet() {
   const name = text('', 60, true), phone = el('input', { type: 'tel', required: true }), type = choose(D.lists.types), day = dateBox(0, { min: isoDay(D.today) }), guests = number(), venue = text('', 100), source = choose(D.lists.sources), words = el('textarea', { maxLength: 500 }), lead = people(D.me.id || D.team[0]?.id), ok = tick('They agreed to get offers and anniversary messages');
   form('New enquiry', [field('Client name', name), field('WhatsApp number', phone), field('Type of event', type), el('div', { className: 'pair' }, field('Date', day), field('Guests', guests)), field('Venue', venue), field('What they want', words), field('How they found you', source), field('Who leads it', lead), ok.row], 'Save enquiry', 'addEvent', () => ({ name: name.value, phone: phone.value, type: type.value, day: dayFrom(day.value), guests: clean(guests), venue: venue.value, source: source.value, words: words.value, lead: lead.value, ok: ok.box.checked }), d => openEvent(d.event, 'quote'));
 }
-const PARTS = () => [['about', 'Details'], ['quote', E.status === 'Enquiry' || E.status === 'Quoted' ? 'Quote' : 'Items'], ['money', 'Payments'], ...(['Enquiry', 'Quoted', 'Lost'].includes(E.status) ? [] : [['vendors', 'Vendors'], ['tasks', 'Tasks'], ['day', 'Run sheet']])];
+const PARTS = () => [['about', 'Details'], ['quote', E.status === 'Enquiry' || E.status === 'Quoted' ? 'Quote' : 'Items'], ['money', 'Payments'], ...(['Enquiry', 'Quoted', 'Lost'].includes(E.status) ? [] : [['vendors', 'Vendors'], ['tasks', 'Tasks'], ['day', 'Run sheet']]), ...(['Enquiry', 'Lost'].includes(E.status) ? [] : [['guests', 'Guests']])];
 function eventPage() {
   const parts = PARTS(); if (!parts.some(x => x[0] === part)) part = 'about';
   return [button('Back to ' + (tab === 'today' ? 'today' : tab), () => history.back(), 'plain back'), h('h1', E.name), p(longDay(E.day) + (E.day >= D.today && E.status === 'Booked' ? ', ' + (E.day === D.today ? 'today' : plural(E.day - D.today, 'day') + ' to go') : ''), 'small'), chip(stateWord(E), STATE[E.status]),
-    el('div', { className: 'tabs' }, parts.map(x => el('button', { type: 'button', textContent: x[1], attrs: { 'aria-pressed': x[0] === part }, onclick: () => { part = x[0]; Q = null; draw(); } }))), { about: aboutPart, quote: quotePart, money: moneyPart, vendors: vendorsPart, tasks: tasksPart, day: dayPart }[part]()];
+    el('div', { className: 'tabs' }, parts.map(x => el('button', { type: 'button', textContent: x[1], attrs: { 'aria-pressed': x[0] === part }, onclick: () => { part = x[0]; Q = null; draw(); } }))), { about: aboutPart, quote: quotePart, money: moneyPart, vendors: vendorsPart, tasks: tasksPart, day: dayPart, guests: guestsPart }[part]()];
 }
 function aboutPart() {
   const e = E, live = e.status === 'Booked', wants = e.wanted.map(id => of('prices', id)?.name).filter(Boolean);
@@ -240,6 +244,50 @@ function stepSheet(s) {
   const t = el('input', { type: 'time', required: true, value: s?.time || '09:00' }), w = text(s?.what || '', 120, true), who = people(s?.person || E.lead), d = choose([['-1', 'The day before'], ['0', 'Event day'], ['1', 'The day after']], String(s?.day ?? 0));
   form(s ? 'Change step' : 'Add a step', [field('Time', t), field('What happens', w), field('Who', who), field('Day', d)], 'Save step', 'saveStep', () => ({ event: E.id, id: s?.id, time: t.value, what: w.value, person: who.value, day: d.value }));
   if (s) $('dlg').firstElementChild.append(quick(s.status === 'Done' ? 'Mark as not done' : 'Mark as done', 'stepStatus', { event: E.id, id: s.id, status: s.status === 'Done' ? 'To Do' : 'Done' }, d => { close(); note(d.text); }), sure('Remove this step', 'removeStep', { event: E.id, id: s.id }));
+}
+
+// ---- guests. The list is loaded only when this part is opened, because it can be long
+const passSent = { all() { try { return JSON.parse(localStorage.getItem('velvet_sent_' + E.id)) || {}; } catch (e) { return {}; } }, add(id) { try { localStorage.setItem('velvet_sent_' + E.id, JSON.stringify({ ...this.all(), [id]: 1 })); } catch (e) { /* private browsing */ } } };
+const seatsOf = list => list.reduce((t, g) => t + g.seats, 0);
+async function loadGuests() { const id = E.id; try { const r = await ask('guests', [{ event: id }], pin); if (E?.id === id) { G = r; if (part === 'guests') draw(); } } catch (e) { if (E?.id === id && part === 'guests') $('gbox')?.replaceChildren(tell('bad', '', e.message), button('Try again', loadGuests, 'other')); } }
+const GROUPS = { Everyone: () => true, 'No reply': g => g.rsvp === 'Waiting', Coming: g => g.rsvp === 'Yes', 'Not coming': g => g.rsvp === 'No', 'No table': g => !g.table && g.rsvp !== 'No', 'Pass not sent': g => !passSent.all()[g.id] && g.rsvp !== 'No', Inside: g => g.inside > 0 };
+function guestsPart() {
+  if (G?.event !== E.id) { loadGuests(); return [el('div', { id: 'gbox' }, p('Opening the guest list…', 'none'))]; }
+  const open = ['Quoted', 'Booked'].includes(E.status), coming = seatsOf(G.guests.filter(g => g.rsvp === 'Yes')), waiting = seatsOf(G.guests.filter(g => g.rsvp === 'Waiting')), inside = G.guests.reduce((t, g) => t + g.inside, 0), full = G.tables.filter(t => t.given > t.seats), extra = G.guests.filter(g => g.inside > g.seats);
+  if (!G.guests.length) return [section('Guest list', p('Paste the names here. Each guest gets a private pass with a QR code, and your team scans it at the door.'), open && button('Add guests', guestsSheet), open && button(G.tables.length ? 'Tables' : 'Add tables first', () => G.tables.length ? tablesSheet() : tableSheet(), 'other'))];
+  const list = el('div'), show = () => { const sent = passSent.all(), hit = G.guests.filter(g => GROUPS[only](g) && (g.name + ' ' + g.table + ' ' + g.side).toLowerCase().includes(who.trim().toLowerCase())); list.replaceChildren(p(plural(hit.length, 'guest') + ', ' + plural(seatsOf(hit), 'seat'), 'small'), rows(hit.slice(0, 60).map(g => item(g.name, [g.table || 'No table', plural(g.seats, 'seat'), g.side, sent[g.id] && 'pass sent'].filter(Boolean).join(', '), g.inside ? chip(g.inside > g.seats ? g.inside + ' in, ' + (g.inside - g.seats) + ' extra' : g.inside < g.seats ? g.inside + ' of ' + g.seats + ' in' : 'In ' + clock(g.at), g.inside > g.seats ? 'bad' : 'good') : chip({ Yes: 'Coming', No: 'Not coming' }[g.rsvp] || 'No reply', { Yes: 'good', No: 'bad' }[g.rsvp]), () => guestSheet(g))), 'Nobody here.'), hit.length > 60 ? p('Showing the first 60. Search to see the others.', 'small') : ''); };
+  const find = el('input', { type: 'search', value: who, oninput: () => { who = find.value; show(); } }), pickOnly = choose(Object.keys(GROUPS), only); pickOnly.onchange = () => { only = pickOnly.value; show(); }; show();
+  return [section('Guest list', sum(['Seats invited', String(seatsOf(G.guests))], ['Coming', String(coming)], ['No reply yet', String(waiting)], inside > 0 && ['Inside', String(inside), 'all']),
+      coming > E.guests && tell('warn', (coming - E.guests) + ' more than the quote', 'The quote is for ' + E.guests.toLocaleString('en-NG') + ' guests. Add the extra food and chairs under Items.'),
+      full.length > 0 && tell('warn', 'Too many at ' + full.map(t => t.name).join(', '), 'Move some guests or add a table.'), extra.length > 0 && tell('bad', 'More people came in than invited', extra.map(g => g.name).join(', ')),
+      open && button('Add guests', guestsSheet), el('div', { className: 'pair' }, button('Tables', tablesSheet, 'other'), button('Print the list', printSheet, 'other'))),
+    section('', el('div', { className: 'pair' }, field('Find', find), field('Show', pickOnly)), list),
+    !open && el('section', {}, p('When you no longer need these names and numbers, delete them. The money records stay.', 'small'), sure('Delete this guest list', 'clearGuests', { event: E.id }))];
+}
+function guestsSheet() { const t = el('textarea', { required: true, rows: 8, placeholder: 'Ade Bello, 2, 0803 123 4567, Table 1\nMrs Obi, 4\nTunde Cole' }); form('Add guests', [field('One guest on each line', t, 'The name first. Then seats, phone and table if you have them, with commas between. No number means one seat.')], 'Add to the list', 'addGuests', () => ({ event: E.id, text: t.value })); }
+function guestSheet(g) {
+  const link1 = D.passPage + g.code, fill = { name: first(g.name), event: E.name, date: longDay(E.day), link: link1, seats: plural(g.seats, 'person').replace('persons', 'people') }, open = ['Quoted', 'Booked'].includes(E.status), name = text(g.name, 60, true), seats = number(g.seats), phone = el('input', { type: 'tel', value: g.phone ? '+' + g.phone : '' }), side = text(g.side, 30), table = choose([['', 'No table yet'], ...G.tables.map(t => [t.name, t.name + ' (' + Math.max(0, t.seats - t.given) + ' free)'])], g.table), rsvp = choose([['Waiting', 'No reply yet'], ['Yes', 'Coming'], ['No', 'Not coming']], g.rsvp);
+  if (!open) return sheet(g.name, p([g.table, plural(g.seats, 'seat'), g.inside ? g.inside + ' came in' : 'Did not come'].filter(Boolean).join(', ')));
+  form(g.name, [field('Name', name), el('div', { className: 'pair' }, field('Seats', seats), field('Coming?', rsvp)), field('Table', table), field('WhatsApp number', phone), field('Side or group', side)], 'Save guest', 'saveGuest', () => ({ event: E.id, id: g.id, name: name.value, seats: seats.value, phone: phone.value, side: side.value, table: table.value, rsvp: rsvp.value }));
+  const send = E.status === 'Booked' && message('Send their pass on WhatsApp', 'Guest Pass', g.phone, fill, 'main'), mark = () => { passSent.add(g.id); setTimeout(draw, 300); }; if (send) send.addEventListener('click', mark);
+  $('dlg').firstElementChild.children[0].after(...[send, E.status === 'Booked' ? button('Copy the pass link', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(link1); b.textContent = 'Copied'; mark(); } catch (x) { b.textContent = link1; } }, send ? 'plain' : 'other') : p('Passes open when the event is booked.', 'small')].filter(Boolean));
+  if (!g.inside) $('dlg').firstElementChild.append(sure('Remove this guest', 'removeGuest', { event: E.id, id: g.id }));
+}
+function tablesSheet() { const open = ['Quoted', 'Booked'].includes(E.status); sheet('Tables', rows(G.tables.map(t => item(t.name, [t.who, t.given + ' of ' + t.seats + ' seats given'].filter(Boolean).join(', '), chip(t.given > t.seats ? (t.given - t.seats) + ' too many' : t.given === t.seats ? 'Full' : (t.seats - t.given) + ' free', t.given > t.seats ? 'bad' : t.given === t.seats ? 'warn' : 'good'), open ? () => tableSheet(t) : null)), 'No tables yet.'), open && button('Add tables', () => tableSheet())); }
+function tableSheet(t) {
+  const n = text(t?.name || 'Table', 30, true), s = number(t?.seats || 10), w = text(t?.who || '', 60), c = number(1), back = d => { tablesSheet(); note(d.text); };
+  form(t ? t.name : 'Add tables', [field('Name', n), el('div', { className: 'pair' }, field('Seats at each', s), !t && field('How many tables?', c)), field('Who sits here?', w, 'You can leave this empty')], t ? 'Save table' : 'Add', 'saveTable', () => ({ event: E.id, id: t?.id, name: !t && Number(c.value) === 1 && n.value.trim() === 'Table' ? 'Table ' + (G.tables.length + 1) : n.value, seats: s.value, who: w.value, count: c.value }), back);
+  if (t) $('dlg').firstElementChild.append(sure('Remove this table', 'removeTable', { event: E.id, id: t.id }, back));
+}
+/** A paper copy for the door, in case every phone fails. It has no phone numbers. */
+function printSheet() {
+  const go = by => () => {
+    const list = G.guests.filter(g => g.rsvp !== 'No'), cells = (g, table) => el('tr', {}, el('td', {}, Array.from({ length: g.seats }, () => el('span', { className: 'box' }))), el('td', { textContent: g.name }), el('td', { textContent: String(g.seats) }), el('td', { textContent: table ? g.side : g.table || 'No table' }), el('td', { textContent: g.rsvp === 'Yes' ? '' : 'No reply' })), make = (items, table) => el('table', {}, el('thead', {}, el('tr', {}, ['In', 'Name', 'Seats', table ? 'Side' : 'Table', ''].map(x => el('th', { textContent: x })))), el('tbody', {}, items.map(g => cells(g, table))));
+    const groups = [...G.tables.map(t => [t.name + (t.who ? ', ' + t.who : ''), list.filter(g => g.table === t.name)]), ['No table yet', list.filter(g => !g.table)]].filter(x => x[1].length);
+    $('print').replaceChildren(el('h1', { textContent: E.name }), p(longDay(E.day) + (E.venue ? ', ' + E.venue : '') + '. ' + plural(list.length, 'guest') + ', ' + plural(seatsOf(list), 'seat') + '. Tick one box for each person who comes in.'), ...(by === 'name' ? [make(list)] : groups.map(x => [h('h2', x[0] + ' (' + plural(seatsOf(x[1]), 'seat') + ')'), make(x[1], true)]).flat()));
+    close(); setTimeout(() => print(), 50);
+  };
+  sheet('Print the list', p('Keep a paper copy at the door in case every phone fails. Guests who said no are left out, and there are no phone numbers.'), button('From A to Z', go('name')), button('Table by table', go('table'), 'other'));
 }
 
 // ---- vendors list
