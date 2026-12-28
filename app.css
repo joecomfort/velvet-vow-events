@@ -1,0 +1,48 @@
+/* Velvet & Vow: shared by all pages. One display font, the phone's own font for reading, and one strip of woven cloth. */
+:root{--velvet:#4A1942;--deep:#2E0D2A;--ink:#2B1728;--soft:#6D5769;--line:#E2D8E1;--mist:#F6F1F6;--magenta:#B5176B;--gold:#F2B01E;--teal:#0B7A75;--good:#0B6B4F;--bad:#A8182B;--warn:#7A4B00}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;color:var(--ink);background:#fff;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,.display{font-family:Gabarito,system-ui,sans-serif;font-weight:700;line-height:1.12;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,8.5vw,56px)}h2{font-size:26px}h3{font-size:19px}
+h1:focus,h2:focus,h3:focus{outline:0}
+p{margin:8px 0;max-width:62ch;overflow-wrap:anywhere}
+.small{font-size:15px;color:var(--soft)}.lead{font-size:19px}
+.wrap{width:min(100% - 36px,680px);margin-inline:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+[hidden]{display:none!important}
+a{color:var(--velvet)}
+.main,.other{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:10px 18px;margin-top:12px;border-radius:12px;border:2px solid var(--velvet);font-weight:650;text-decoration:none;text-align:center;line-height:1.25}
+.main{background:var(--velvet);color:#fff}.main:hover{background:var(--deep)}
+.other{background:#fff;color:var(--velvet)}.other:hover{background:var(--mist)}
+.risk{border-color:var(--bad);color:var(--bad)}
+.plain{display:inline-flex;align-items:center;min-height:44px;border:0;background:none;padding:0;color:var(--velvet);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+label{display:block;font-weight:600;margin-top:18px}
+label .small{display:block;font-weight:400}
+.field{display:block;width:100%;min-height:50px;margin-top:6px;padding:11px 13px;border:1.5px solid #9C869A;border-radius:10px;background:#fff;font-weight:400}
+input.field:not([type=file]),select.field{height:52px}
+textarea.field{min-height:96px;resize:vertical}
+input[type=file].field{padding:12px}
+.tick{display:flex;gap:12px;align-items:flex-start;font-weight:400;min-height:44px;padding-top:6px}
+.tick input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--velvet)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.pair>:only-child{grid-column:1/-1}
+.err{color:var(--bad);font-weight:600}.err:empty{display:none}
+.tell{padding:14px 16px;margin:16px 0;border-radius:10px;background:var(--mist)}
+.tell strong{display:block}.tell.good{background:#E0F2EA;color:#064734}.tell.warn{background:#FDF0CF;color:#573500}.tell.bad{background:#FBE4E6;color:#7C0F1E}
+.sum{margin:12px 0}.sum div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.sum dt{overflow-wrap:anywhere;min-width:0}.sum dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum .all{font-weight:750;border-bottom:0;font-size:19px}
+.sum .wide dd{white-space:normal;overflow-wrap:anywhere}
+.rows{list-style:none;margin:0;padding:0}.rows>li{border-bottom:1px solid var(--line)}.rows>li:last-child{border-bottom:0}
+section{margin-top:38px}
+#note{position:fixed;left:18px;right:18px;bottom:24px;z-index:9;max-width:520px;margin:auto;padding:13px 16px;border-radius:12px;background:var(--deep);color:#fff}
+
+/* The cloth: narrow woven strips sewn side by side, like aso oke */
+.cloth{display:flex;height:var(--h,120px);overflow:hidden;background:var(--velvet)}
+.cloth i{flex:var(--w,1) 1 0;min-width:0;background-color:var(--c);transition:flex-grow .5s cubic-bezier(.2,.8,.3,1);
+  background-image:repeating-linear-gradient(0deg,rgb(255 255 255/.17) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgb(0 0 0/.16) 0 1px,transparent 1px 5px)}
+.cloth i.knot{background-image:repeating-linear-gradient(0deg,var(--k) 0 7px,transparent 7px 22px),repeating-linear-gradient(90deg,rgb(0 0 0/.16) 0 1px,transparent 1px 5px)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
