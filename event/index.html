@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4A1942">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your event</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234A1942'/><path d='M22 0h16v100H22z' fill='%23F2B01E'/><path d='M50 0h10v100H50z' fill='%23B5176B'/><path d='M72 0h8v100h-8z' fill='%23E9DCEB'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../app.css">
+<style>
+
+.top{background:var(--velvet);color:#fff;padding:24px 0 22px}.top p{margin:6px 0 0}
+.cloth{--h:64px}
+.steps{list-style:none;margin:12px 0;padding:0}
+.steps li{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:12px 0 12px 18px;border-left:5px solid var(--line);margin-bottom:6px}
+.steps li.PAID{border-color:var(--good)}.steps li.OVERDUE{border-color:var(--bad)}.steps li.SOON{border-color:var(--gold)}
+.steps span{color:var(--soft);font-size:15px}.steps b{font-variant-numeric:tabular-nums}
+.steps span:last-child{text-align:right}
+.big{font:700 38px/1.15 Gabarito,system-ui,sans-serif;margin:4px 0}
+.card{padding:16px;border:2px solid var(--gold);border-radius:12px;margin-top:12px}
+.ready{list-style:none;margin:10px 0;padding:0}.ready li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.ready .Confirmed{color:var(--good);font-weight:650}.ready .Arranging{color:var(--soft)}
+main{padding-bottom:50px}
+
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><span id="biz"></span><h1 id="title" tabindex="-1">Your event</h1><p id="when"></p></div></header>
+<div id="cloth" class="cloth" aria-hidden="true"></div>
+<main id="view" class="wrap"><p class="small" style="padding:20px 0">Opening your page…</p></main>
+<div id="note" role="status" hidden></div>
+<script src="../app.js"></script>
+<script>
+let code = '', V = null;
+const section = (title, ...kids) => el('section', {}, h('h2', title), ...kids);
+const talk = (text, words) => V.whatsapp && link(text, wa(V.whatsapp, words), 'other');
+const wide = l => el('div', {}, el('dt', {}, l.name, (l.qty > 1 || l.extra) && el('span', { className: 'small', textContent: ' ' + (l.qty > 1 ? l.qty.toLocaleString('en-NG') + ' at ' + naira(l.price) : '') + (l.extra ? ' (added later)' : '') })), el('dd', { textContent: naira(l.total) }));
+const bill = () => { const box = el('dl', { className: 'sum' }, V.lines.map(wide)); if (V.discount) box.append(el('div', {}, el('dt', { textContent: 'Discount' }), el('dd', { textContent: '-' + naira(V.discount) }))); box.append(el('div', { className: 'all' }, el('dt', { textContent: 'Total' }), el('dd', { textContent: naira(V.total) }))); return box; };
+const words = x => x.status === 'PAID' ? 'Paid' : x.status === 'OVERDUE' ? 'Was due ' + shortDay(x.day) : 'Due ' + shortDay(x.day);
+const plan = () => el('ol', { className: 'steps' }, V.plan.map(x => el('li', { className: x.status === 'DUE SOON' ? 'SOON' : x.status }, el('strong', { textContent: x.stage }), el('b', { textContent: naira(x.amount) }), el('span', { textContent: words(x) }), el('span', { textContent: x.left && x.left < x.amount ? naira(x.left) + ' left' : '' }))));
+async function act(btn, err, wait, action, args, done) { const r = await working(btn, err, wait, () => ask(action, [code, ...args])); if (r?.refresh) { const m = r.message; try { V = await ask('event', [code]); draw(); note(m); } catch (e) { /* the old view stays */ } return; } if (r?.stage) { V = r; draw(true); note(done); } }
+
+function quotePage() {
+  const err = errorLine(), agree = tick('I have read the quote and the terms below'), b = button('Accept this quote', () => { if (!agree.box.checked) { err.textContent = 'Tick the box first.'; return; } act(b, err, 'Accepting…', 'acceptQuote', [V.total], 'Accepted. Now pay the deposit to book your date.'); });
+  return [section('Your quote', p(naira(V.total), 'big'), p('We hold these prices until ' + longDay(V.until) + '.'), bill()), section('When you pay', plan()), section('Happy with it?', agree.row, err, b, talk('Ask for a change', 'Hello, I would like to change something in my quote for ' + V.event + ': '), V.terms && [h('h3', 'Terms'), p(V.terms, 'small')])];
+}
+function payBox() {
+  if (!(V.balance > 0)) return section('Payments', tell('good', 'Everything is paid', 'Thank you.'), history());
+  const waiting = V.checking.reduce((a, b) => a + b, 0), key = newKey();
+  let covered = waiting, due = V.balance - waiting; // Money being checked counts towards the earliest dates
+  for (const x of V.plan) { const used = Math.min(x.left, covered); covered -= used; if (x.left > used) { due = Math.min(due, x.left - used); break; } }
+  const amount = el('input', { inputMode: 'numeric', value: due.toLocaleString('en-NG'), required: true }), file = el('input', { type: 'file', accept: 'image/*' }), err = errorLine(), b = el('button', { className: 'main', textContent: 'I have paid' });
+  const f = V.balance > waiting && el('form', { onsubmit: async e => { e.preventDefault(); let pic = ''; if (file.files[0]) { try { pic = await shrink(file.files[0]); } catch (x) { err.textContent = x.message; return; } } act(b, err, 'Sending…', 'claimPaid', [amount.value.replace(/[,\s₦]/g, ''), pic, key], 'Thank you. We will check our bank and confirm.'); } }, field('Amount you sent (₦)', amount), field('Photo of the receipt', file, 'Optional, but it helps us find it faster'), err, b);
+  return section(V.stage === 'accepted' ? 'Pay the deposit to book your date' : 'Payments', V.stage === 'accepted' ? null : el('dl', { className: 'sum' }, [['Total', V.total], ['Paid', V.paid], ['Left to pay', V.balance]].map(([k, v], i) => el('div', { className: i === 2 ? 'all' : '' }, el('dt', { textContent: k }), el('dd', { textContent: naira(v) })))), plan(), waiting > 0 && tell('warn', 'We are checking ' + naira(waiting), V.stage === 'accepted' ? 'Your date is booked once we see it in our bank.' : 'It will show as paid once we see it in our bank.'), f && (waiting > 0 ? el('details', {}, el('summary', { textContent: 'Make another payment' }), bankBox(V.bank, due), f) : [bankBox(V.bank, due), f]), history());
+}
+const history = () => V.payments.length > 0 && el('details', {}, el('summary', { textContent: 'Payments we have received' }), sum(...V.payments.map(x => [shortDay(x.day) + (x.amount < 0 ? ', returned to you' : ''), naira(x.amount)])));
+const extras = () => V.extras.length > 0 && section('Please answer these', p('We add an extra only after you approve it.', 'small'), V.extras.map(x => { const err = errorLine(), yes = button('Approve ' + naira(x.total), () => act(yes, err, 'Saving…', 'answerExtra', [x.id, true, x.total], 'Approved and added to your bill.')), no = button('No, thank you', () => act(no, err, 'Saving…', 'answerExtra', [x.id, false, x.total], 'Noted. Nothing was added.'), 'other'); return el('div', { className: 'card' }, el('strong', { textContent: x.name }), p(x.qty > 1 ? x.qty + ' at ' + naira(x.price) + ' each' : naira(x.total), 'small'), err, el('div', { className: 'pair' }, yes, no)); }));
+function askBox() { const t = el('textarea', { maxLength: 500, required: true }), err = errorLine(), key = newKey(), b = el('button', { className: 'other', textContent: 'Send request' }); return section('Want to add or change something?', el('form', { onsubmit: e => { e.preventDefault(); act(b, err, 'Sending…', 'askChange', [t.value, key], 'Sent. We will reply with a price if there is one.'); } }, field('Tell us what you would like', t), err, b), V.requests.length > 0 && el('ul', { className: 'ready' }, V.requests.map(q => el('li', {}, el('span', { textContent: q.text }), el('span', { className: q.done ? 'Confirmed' : 'Arranging', textContent: q.done ? 'Answered' : 'Sent' }))))); }
+const ready = () => V.ready?.length > 0 && section('How it is coming together', el('ul', { className: 'ready' }, V.ready.map(x => el('li', {}, el('span', { textContent: x.name }), el('span', { className: x.state, textContent: x.state })))));
+
+function draw(top) {
+  const days = V.day - V.today;
+  $('biz').textContent = V.business; $('title').textContent = V.event; document.title = V.event;
+  $('when').textContent = longDay(V.day) + (V.venue ? ', ' + V.venue : '') + (V.stage === 'booked' && days > 0 ? '. ' + plural(days, 'day') + ' to go' : V.stage === 'booked' && days === 0 ? '. Today' : '');
+  cloth($('cloth'), V.lines ? V.lines.map(l => l.name) : ['a', 'day', 'to', 'remember']);
+  const views = {
+    closed: () => [section('This page is closed', p('Message us if you would like to talk.'), talk('Message us', 'Hello, about ' + V.event + ': '))],
+    preparing: () => [section('We are preparing your quote, ' + V.name, p('It will show on this page. We will also send you a message.'), talk('Message us', 'Hello, about ' + V.event + ': '))],
+    expired: () => [section('This quote has expired', p('We held these prices until ' + longDay(V.until) + '. Ask us for an updated quote.'), talk('Ask for an updated quote', 'Hello, please send me an updated quote for ' + V.event + '.')), section('What it covered', el('ul', { className: 'ready' }, V.lines.map(l => el('li', {}, l.name))))],
+    quote: quotePage,
+    accepted: () => [payBox(), section('Your quote', bill()), talk('Message us', 'Hello, about ' + V.event + ': ')],
+    booked: () => [extras(), tell('good', 'Your date is booked', ''), payBox(), ready(), section('What we are arranging', bill()), askBox(), talk('Message us', 'Hello, about ' + V.event + ': ')],
+    done: () => [section('Thank you, ' + V.name, p('It was a pleasure planning ' + V.event + '.'), talk('Tell us how we did', 'Hello, about ' + V.event + ': ')), payBox(), section('What we arranged', bill())],
+  };
+  $('view').replaceChildren(...views[V.stage]().flat(9).filter(Boolean));
+  if (top) { scrollTo(0, 0); $('title').focus({ preventScroll: true }); }
+}
+async function open() { code = location.hash.replace(/^#\/?/, ''); try { V = await ask('event', [code]); draw(); } catch (e) { $('view').replaceChildren(tell('bad', '', e.message), button('Try again', open)); } }
+addEventListener('hashchange', open);
+document.addEventListener('visibilitychange', async () => { if (document.hidden || !V || document.activeElement?.matches('input,textarea') || [...document.querySelectorAll('textarea,input[type=file]')].some(x => x.value)) return; try { V = await ask('event', [code]); draw(); } catch (e) { /* the old view stays */ } });
+open();
+</script>
+</body>
+</html>
