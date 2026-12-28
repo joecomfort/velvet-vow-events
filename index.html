@@ -26,6 +26,7 @@ legend{padding:0}
 details{border-bottom:1px solid var(--line);padding:4px 0}summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 footer{margin:46px 0 40px}
 
+blockquote{margin:18px 0 0;padding:2px 0 2px 18px;border-left:6px solid var(--gold)}blockquote p{font-size:19px}blockquote footer{margin:0;padding:0;border:0;font-size:15px;color:var(--soft)}
 </style>
 </head>
 <body>
@@ -43,7 +44,7 @@ const toggle = (text, on, press) => el('button', { type: 'button', textContent: 
 
 function form() {
   const date = el('input', { type: 'date', required: true, min: isoDay(today() + 1), max: isoDay(today() + 730) }), guests = el('input', { inputMode: 'numeric', required: true, maxLength: 6 }), venue = el('input', { maxLength: 100 }), budget = el('input', { inputMode: 'numeric', maxLength: 14 }), words = el('textarea', { maxLength: 500 });
-  const name = el('input', { required: true, maxLength: 60, autocomplete: 'name' }), phone = el('input', { type: 'tel', required: true, maxLength: 20, autocomplete: 'tel' }), offers = tick('You can send me offers and anniversary messages'), err = errorLine(), send = el('button', { className: 'main', textContent: 'Send my enquiry' });
+  const name = el('input', { required: true, maxLength: 60, autocomplete: 'name' }), phone = el('input', { type: 'tel', required: true, maxLength: 20, autocomplete: 'tel' }), friend = el('input', { maxLength: 60 }), offers = tick('You can send me offers and anniversary messages'), err = errorLine(), send = el('button', { className: 'main', textContent: 'Send my enquiry' });
   const full = el('div', { attrs: { 'aria-live': 'polite' } }), guess = el('div', { attrs: { 'aria-live': 'polite' } }), typeErr = errorLine();
   const types = el('div', { className: 'types', attrs: { role: 'group', 'aria-label': 'Type of event' } }), drawTypes = () => types.replaceChildren(...S.types.map(t => toggle(t, t === type, () => { type = t; typeErr.textContent = ''; drawTypes(); types.children[S.types.indexOf(t)].focus(); })));
   const count = () => Number(guests.value.replace(/[,\s]/g, '')) || 0;
@@ -58,15 +59,17 @@ function form() {
   const f = el('form', { onsubmit: async e => {
     e.preventDefault();
     if (!type) { typeErr.textContent = 'Choose the type of event.'; types.scrollIntoView({ block: 'center' }); return; }
-    const r = await working(send, err, 'Sending…', () => ask('enquire', [{ key, type, day: dayFrom(date.value), guests: guests.value, venue: venue.value, budget: budget.value, services: [...picks], words: words.value, name: name.value, phone: phone.value, offers: offers.box.checked }]));
+    const r = await working(send, err, 'Sending…', () => ask('enquire', [{ key, type, day: dayFrom(date.value), guests: guests.value, venue: venue.value, budget: budget.value, services: [...picks], words: words.value, name: name.value, phone: phone.value, friend: friend.value, offers: offers.box.checked }]));
     if (r && r.id) thanks(r, name.value.trim().split(' ')[0]);
   } },
   el('section', {}, h('h2', 'The event'), types, typeErr, el('div', { className: 'pair' }, field('Date', date), field('Guests', guests)), full, field('Venue or area', venue, 'Leave empty if you are still looking')),
   el('section', {}, h('h2', 'What do you need?'), p('Pick as many as you like. You can change this later.', 'small'), groups, guess),
   el('section', {}, h('h2', 'Your budget and ideas'), field('Budget (₦)', budget, 'Optional. It helps us suggest the right things.'), field('Anything else we should know?', words, 'Colours, traditions, a vendor you already have')),
-  el('section', {}, h('h2', 'Where do we send the quote?'), field('Your name', name), field('WhatsApp number', phone), offers.row, err, send, p('We use your number only to talk about your event.', 'small')));
-  $('view').replaceChildren(f, questions());
+  el('section', {}, h('h2', 'Where do we send the quote?'), field('Your name', name), field('WhatsApp number', phone), field('Did someone tell you about us?', friend, 'Their name, so we can thank them. You can leave this empty'), offers.row, err, send, p('We use your number only to talk about your event.', 'small')));
+  $('view').replaceChildren(f, ...[said(), questions()].filter(Boolean));
 }
+/** Only words that a client agreed to share and the owner chose to show. */
+const said = () => S.reviews?.length > 0 && el('section', {}, h('h2', 'What clients told us'), S.reviews.map(x => el('blockquote', {}, p(x.words), el('footer', { textContent: x.name + ', ' + x.type.toLowerCase() + ' in ' + x.when }))));
 const questions = () => el('footer', {}, h('h2', 'Common questions'), S.questions.map(q => el('details', {}, el('summary', { textContent: q.q }), p(q.a))), S.whatsapp && link('Message us on WhatsApp', wa(S.whatsapp), 'other'));
 function thanks(r, name) {
   $('view').replaceChildren(el('section', {}, h('h2', 'Thank you, ' + name + '. We have your enquiry'), p('Your number is ' + r.id + '.', 'lead'), p('We will check the date and send your quote on WhatsApp.' + (r.full ? ' That date is nearly full, so we may suggest another one.' : '') + ' Your date is not booked yet. It is booked when you accept the quote and we receive the deposit.'), S.whatsapp && link('Say hello on WhatsApp', wa(S.whatsapp, 'Hello, I just sent an enquiry. My number is ' + r.id + '.'), 'main')), questions());
